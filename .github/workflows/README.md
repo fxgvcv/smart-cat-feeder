@@ -1,10 +1,10 @@
 # .github/workflows/
 
-CI/CD em GitHub Actions (ainda não criado).
+GitHub Actions CI/CD (not created yet).
 
-## O que virá
+## What will come here
 
-- CI em todo PR: testes unitários, validação do contrato MQTT, SonarQube e Snyk
-- Deploy por pasta com filtro de `paths` (firmware, backend, infra, etc.)
+- CI on every PR: unit tests, MQTT contract validation, SonarQube, and Snyk
+- Per-folder deploy using `paths` filters (firmware, backend, infra, etc.)
 
-Não adicione arquivos YAML de workflow nesta fase — só esta documentação.
+Do not add workflow YAML files in this phase — documentation only.

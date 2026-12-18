@@ -1,14 +1,14 @@
 ---
-description: Regras para o firmware ESP32 (Arduino C++)
+description: Rules for ESP32 firmware (Arduino C++)
 globs: firmware/**
 ---
 
 # Firmware
 
-- Linguagem: C++ (Arduino / PlatformIO).
-- Publique e assine **somente** os tópicos e payloads definidos em `contracts/` (veja `contracts/README.md` e `contracts/asyncapi.yaml`).
-- Wi-Fi, certificados e segredos ficam em `secrets.h` — nunca no git.
-- Status: publicar no boot, a cada **5 minutos** e via Last Will `{"online": false}` (QoS 1, retido).
-- Telemetria: mudança ≥ 3 g ou heartbeat a cada 5 min.
-- Em `cmd/tare` / `cmd/tare/result`, ecoar `requestId` em **camelCase** sem renomear.
-- Não invente campos fora do contrato v1; mudanças passam pela regra de versionamento em `contracts/README.md`.
+- Language: C++ (Arduino / PlatformIO).
+- Publish and subscribe **only** to the topics and payloads defined in `contracts/` (see `contracts/README.md` and `contracts/asyncapi.yaml`).
+- Wi-Fi, certificates, and secrets live in `secrets.h` — never in git.
+- Status: publish on boot, every **5 minutes**, and via Last Will `{"online": false}` (QoS 1, retained).
+- Telemetry: change ≥ 3 g or heartbeat every 5 min.
+- In `cmd/tare` / `cmd/tare/result`, echo `requestId` in **camelCase** without renaming.
+- Do not invent fields outside contract v1; changes follow the versioning rules in `contracts/README.md`.

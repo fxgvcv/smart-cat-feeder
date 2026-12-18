@@ -1,12 +1,12 @@
 # tests/
 
-Testes do backend .NET.
+.NET backend tests.
 
-| Projeto | Foco |
+| Project | Focus |
 |---|---|
-| `Feeder.Domain.Tests` | Regras puras, sem mocks |
-| `Feeder.Application.Tests` | Casos de uso com fakes das portas |
-| `Feeder.Infrastructure.IntegrationTests` | SQL e MQTT reais em container |
-| `Feeder.Architecture.Tests` | Falha o build se a regra de dependência Clean Architecture for quebrada |
+| `Feeder.Domain.Tests` | Pure rules, no mocks |
+| `Feeder.Application.Tests` | Use cases with port fakes |
+| `Feeder.Infrastructure.IntegrationTests` | Real SQL and MQTT in containers |
+| `Feeder.Architecture.Tests` | Fail the build if the Clean Architecture dependency rule is broken |
 
-Nenhum teste implementado ainda.
+No tests implemented yet.

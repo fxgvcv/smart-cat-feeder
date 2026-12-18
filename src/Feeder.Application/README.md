@@ -1,18 +1,18 @@
 # Feeder.Application
 
-Casos de uso e portas. Depende apenas de `Feeder.Domain`.
+Use cases and ports. Depends only on `Feeder.Domain`.
 
-## Responsabilidade
+## Responsibility
 
-Orquestrar ingestão, comandos e consultas das tools MCP, sem conhecer Azure SQL nem MQTT concretos.
+Orchestrate ingestion, commands, and MCP tool queries without knowing concrete Azure SQL or MQTT.
 
-## Pastas
+## Folders
 
-| Pasta | Conteúdo previsto |
+| Folder | Planned contents |
 |---|---|
-| `Abstractions/` | Portas: repositórios, publisher de tara, relógio |
+| `Abstractions/` | Ports: repositories, tare publisher, clock |
 | `Ingestion/` | ProcessTelemetryBatch, ProcessDeviceStatus, HandleTareResult |
 | `Commands/` | RequestTare |
-| `Queries/` | Consultas das tools MCP |
+| `Queries/` | MCP tool queries |
 
-Nenhuma classe criada ainda.
+No classes created yet.

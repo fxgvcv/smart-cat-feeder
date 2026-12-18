@@ -1,9 +1,9 @@
 # Commands/
 
-Comandos da aplicação. Previstos:
+Application commands. Planned:
 
-- `RequestTare` — gera `requestId`, publica via `ITareCommandPublisher`, aguarda resultado (timeout 10 s, sem reenvio automático)
+- `RequestTare` — generate `requestId`, publish via `ITareCommandPublisher`, wait for result (10 s timeout, no automatic retry)
 
-Fluxo: MCP → HTTP → Function de comandos → `RequestTare` → MQTT `cmd/tare`.
+Flow: MCP → HTTP → Commands Function → `RequestTare` → MQTT `cmd/tare`.
 
-Sem classes ainda.
+No classes yet.

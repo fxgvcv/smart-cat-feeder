@@ -1,5 +1,5 @@
 # Feeder.Application.Tests
 
-Testes dos casos de uso com fakes das portas (`Abstractions`).
+Use-case tests with fakes of the ports (`Abstractions`).
 
-Sem testes ainda.
+No tests yet.

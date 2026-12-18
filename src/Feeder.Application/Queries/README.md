@@ -1,6 +1,6 @@
 # Queries/
 
-Consultas usadas pelas tools do MCP. Previstas:
+Queries used by MCP tools. Planned:
 
 - `GetBowlWeight`
 - `GetMealHistory`
@@ -11,4 +11,4 @@ Consultas usadas pelas tools do MCP. Previstas:
 - `GetCalibrationInfo`
 - `GetTareResult`
 
-Só leitura via repositórios. Sem classes ainda.
+Read-only via repositories. No classes yet.

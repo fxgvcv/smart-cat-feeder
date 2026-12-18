@@ -1,11 +1,11 @@
 # Feeder.Mcp
 
-Servidor MCP em C#, empacotado em Docker e hospedado em Azure Container Apps.
+MCP server in C#, packaged with Docker and hosted on Azure Container Apps.
 
-## Responsabilidade
+## Responsibility
 
-- Expor tools para Claude (uso) e Cursor (desenvolvimento/estatísticas)
-- **Só ler** do SQL via consultas da Aplicação
-- Zerar a balança via HTTP na Function de comandos; consultar `GetTareResult` por até 10 s
+- Expose tools for Claude (usage) and Cursor (development/stats)
+- **Read only** from SQL via Application queries
+- Tare the scale via HTTP to the Commands Function; poll `GetTareResult` for up to 10 s
 
-Sem projeto `.csproj` ainda.
+No `.csproj` yet.

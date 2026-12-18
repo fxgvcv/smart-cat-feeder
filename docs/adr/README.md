@@ -1,20 +1,20 @@
-# ADRs — decisões de arquitetura
+# ADRs — architecture decisions
 
-Lista das decisões já tomadas. Cada item deve virar um ADR formal depois.
+List of decisions already taken. Each item should become a formal ADR later.
 
-## Decisões tomadas
+## Decisions taken
 
-1. **Event Grid MQTT** em vez de IoT Hub
-2. **Event Hubs** como buffer entre o Event Grid e a Function de ingestão
-3. **Azure SQL** em vez de NoSQL, porque as consultas são agregações
+1. **Event Grid MQTT** instead of IoT Hub
+2. **Event Hubs** as a buffer between Event Grid and the ingestion Function
+3. **Azure SQL** instead of NoSQL, because queries are aggregations
 4. **Monorepo**
-5. **Duas Function Apps** (ingestão e comandos)
-6. **Function de comandos como cliente MQTT** (escolha pelo desafio; alternativa: HTTP Publish do Event Grid, em preview)
-7. **MCP no Container Apps com Docker** (escolha para praticar Docker; alternativa: Functions)
-8. **Bicep** como IaC
-9. **Clean Architecture** no backend .NET (Domain, Application, Infrastructure e entradas)
+5. **Two Function Apps** (ingestion and commands)
+6. **Commands Function as MQTT client** (chosen for the challenge; alternative: Event Grid HTTP Publish, in preview)
+7. **MCP on Container Apps with Docker** (chosen to practice Docker; alternative: Functions)
+8. **Bicep** as IaC
+9. **Clean Architecture** for the .NET backend (Domain, Application, Infrastructure, and entries)
 
-## Em aberto (não decidir ainda)
+## Open (do not decide yet)
 
-- EF Core ou Dapper na persistência
-- Biblioteca MQTT do .NET
+- EF Core or Dapper for persistence
+- .NET MQTT client library

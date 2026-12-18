@@ -1,14 +1,14 @@
 # infra/modules/
 
-Módulos Bicep por recurso Azure.
+Bicep modules per Azure resource.
 
-## Módulos previstos
+## Planned modules
 
-- `eventgrid` — broker MQTT
-- `eventhubs` — buffer entre Event Grid e a Function de ingestão
-- `function-app` — usado duas vezes (ingestão e comandos)
+- `eventgrid` — MQTT broker
+- `eventhubs` — buffer between Event Grid and the ingestion Function
+- `function-app` — used twice (ingestion and commands)
 - `sql` — Azure SQL serverless
-- `containerapps` — servidor MCP (Docker)
+- `containerapps` — MCP server (Docker)
 - `monitoring` — Application Insights
 
-Arquivos `.bicep` ainda não criados.
+`.bicep` files not created yet.

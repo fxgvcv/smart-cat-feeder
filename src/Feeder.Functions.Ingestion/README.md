@@ -1,14 +1,14 @@
 # Feeder.Functions.Ingestion
 
-Azure Function (.NET isolado) de ingestão.
+Ingestion Azure Function (.NET isolated).
 
-## Responsabilidade
+## Responsibility
 
-- Trigger: Event Hubs (lotes)
-- Separar mensagens pelo tópico (`telemetry` ou `status`, e resultado de tara)
-- Chamar `ProcessTelemetryBatch`, `ProcessDeviceStatus` ou `HandleTareResult`
-- Registrar DI apontando para `Feeder.Infrastructure`
+- Trigger: Event Hubs (batches)
+- Split messages by topic (`telemetry` or `status`, and tare result)
+- Call `ProcessTelemetryBatch`, `ProcessDeviceStatus`, or `HandleTareResult`
+- Register DI pointing at `Feeder.Infrastructure`
 
-É a única entrada que **grava** telemetria interpretada no SQL.
+This is the only entry that **writes** interpreted telemetry to SQL.
 
-Sem projeto `.csproj` ainda.
+No `.csproj` yet.

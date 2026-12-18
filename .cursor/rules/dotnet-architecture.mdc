@@ -1,22 +1,22 @@
 ---
-description: Clean Architecture do backend .NET
+description: Clean Architecture for the .NET backend
 globs: src/**,tests/**
 ---
 
-# Backend .NET — Clean Architecture
+# .NET backend — Clean Architecture
 
-## Dependências permitidas
+## Allowed dependencies
 
-| Projeto | Pode depender de |
+| Project | May depend on |
 |---|---|
-| `Feeder.Domain` | nada |
+| `Feeder.Domain` | nothing |
 | `Feeder.Application` | Domain |
 | `Feeder.Infrastructure` | Application, Domain |
-| Functions / MCP | Application; Infrastructure **só** no registro de DI |
+| Functions / MCP | Application; Infrastructure **only** for DI registration |
 
-- Regras de negócio em Domain; casos de uso e portas em Application; SQL/MQTT/relógio em Infrastructure.
-- Entradas (Functions, MCP) só chamam casos de uso — não acessam SQL/MQTT direto.
-- Só a ingestão grava telemetria interpretada; MCP lê via Queries e tara via HTTP na Function de comandos.
-- Offline: Last Will ou 2 status perdidos (10 min com heartbeat de 5 min) — ver `src/Feeder.Domain/README.md`.
-- Nomes de código e commits em inglês; docs em português.
-- Sem `.csproj`/implementação até a tarefa pedir; `Feeder.Architecture.Tests` documenta a regra de dependência.
+- Business rules in Domain; use cases and ports in Application; SQL/MQTT/clock in Infrastructure.
+- Entries (Functions, MCP) only call use cases — no direct SQL/MQTT access.
+- Only ingestion writes interpreted telemetry; MCP reads via Queries and tares via HTTP to the Commands Function.
+- Offline: Last Will or 2 missed status heartbeats (10 min with 5 min heartbeat) — see `src/Feeder.Domain/README.md`.
+- Code names, commits, and documentation in English.
+- No `.csproj`/implementation until a task asks for it; `Feeder.Architecture.Tests` documents the dependency rule.

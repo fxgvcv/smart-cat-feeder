@@ -1,14 +1,14 @@
 # db/migrations/
 
-Migrações SQL do Azure SQL (serverless).
+Azure SQL (serverless) migrations.
 
-## Responsabilidade
+## Responsibility
 
-Criar e evoluir tabelas e índices usados pela ingestão e pelas consultas do MCP.
+Create and evolve tables and indexes used by ingestion and MCP queries.
 
-## O que entra aqui
+## What belongs here
 
-- Scripts de schema (leituras, refeições, reabastecimentos, dispositivos, pedidos de tara, etc.)
-- Índices alinhados às consultas da Aplicação
+- Schema scripts (readings, meals, refills, devices, tare requests, etc.)
+- Indexes aligned with Application queries
 
-Nada implementado ainda. Escolha de EF Core vs Dapper ainda em aberto (ver `docs/adr/`).
+Nothing implemented yet. EF Core vs Dapper is still open (see `docs/adr/`).

@@ -1,17 +1,17 @@
 # infra/
 
-Infraestrutura como código em Bicep.
+Infrastructure as code in Bicep.
 
-## Responsabilidade
+## Responsibility
 
-Provisionar os recursos Azure do projeto de forma repetível.
+Provision Azure resources for the project in a repeatable way.
 
-## Estrutura prevista
+## Planned layout
 
-- `main.bicep` — orquestra os módulos
-- `modules/` — um módulo por recurso (`eventgrid`, `eventhubs`, `function-app`, `sql`, `containerapps`, `monitoring`)
-- `params/` — parâmetros por ambiente
+- `main.bicep` — orchestrates modules
+- `modules/` — one module per resource (`eventgrid`, `eventhubs`, `function-app`, `sql`, `containerapps`, `monitoring`)
+- `params/` — parameters per environment
 
-O módulo `function-app.bicep` será usado duas vezes (ingestão e comandos).
+The `function-app.bicep` module will be used twice (ingestion and commands).
 
-Nada implementado ainda. Sem deploy nesta fase.
+Nothing implemented yet. No deploy in this phase.

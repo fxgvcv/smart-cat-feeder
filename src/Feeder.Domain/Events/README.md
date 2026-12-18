@@ -1,9 +1,9 @@
 # Events/
 
-Eventos de domínio. Previstos:
+Domain events. Planned:
 
 - `MealDetected`
 - `RefillDetected`
 - `DeviceWentOffline`
 
-Sem classes ainda.
+No classes yet.

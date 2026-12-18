@@ -1,24 +1,24 @@
 # Feeder.Domain
 
-Núcleo do backend. Não depende de nada (nem de Azure, nem de Application).
+Backend core. Depends on nothing (not Azure, not Application).
 
-## Responsabilidade
+## Responsibility
 
-Entidades, objetos de valor e regras de refeição, reabastecimento e status do dispositivo.
+Entities, value objects, and rules for meals, refills, and device status.
 
-## Regras de negócio (documentação; sem código)
+## Business rules (documentation only; no code)
 
-- **Refeição:** queda de 3 g ou mais que se estabiliza; termina depois de 60 s de peso estável; registra início, fim e gramas consumidas.
-- **Reabastecimento:** subida de 3 g ou mais.
-- **Offline:** Last Will recebido (`online: false`), ou **dois heartbeats de status perdidos** — com publicação de status a cada **5 minutos**, isso equivale a **10 minutos** sem status.
+- **Meal:** drop of 3 g or more that stabilizes; ends after 60 s of stable weight; records start, end, and grams.
+- **Refill:** rise of 3 g or more.
+- **Offline:** Last Will received (`online: false`), or **two missed status heartbeats** — with status published every **5 minutes**, that equals **10 minutes** without status.
 
-## Pastas
+## Folders
 
-| Pasta | Conteúdo previsto |
+| Folder | Planned contents |
 |---|---|
 | `Entities/` | Reading, Meal, Refill, Device |
 | `ValueObjects/` | DeviceId, Weight, RequestId |
 | `Services/` | MealDetector, DeviceStatusEvaluator |
 | `Events/` | MealDetected, RefillDetected, DeviceWentOffline |
 
-Nenhuma classe criada ainda.
+No classes created yet.

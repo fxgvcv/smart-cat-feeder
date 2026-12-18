@@ -1,33 +1,33 @@
 # Smart Cat Feeder
 
-Balança inteligente para a tigela de ração de um gato. Projeto de portfólio: a célula de carga (HX711) no ESP32 publica peso por MQTT; a nuvem Azure interpreta refeições, reabastecimentos e status; um servidor MCP expõe tools de consulta e comando de tara.
+Smart scale for a cat food bowl. Portfolio project: an HX711 load cell on an ESP32 publishes weight over MQTT; Azure cloud interprets meals, refills, and device status; an MCP server exposes query tools and a tare command.
 
-## Arquitetura (visão geral)
+## Architecture (overview)
 
-- ESP32 (ou simulador .NET) → **Azure Event Grid** (MQTT broker)
+- ESP32 (or .NET simulator) → **Azure Event Grid** (MQTT broker)
 - Event Grid → **Azure Event Hubs** (buffer)
-- **Azure Function de ingestão** (.NET isolado) → valida contrato, detecta refeições/reabastecimentos, status online/offline → **Azure SQL**
-- **Servidor MCP** (C#, Azure Container Apps) → só lê do SQL; tara via HTTP na Function de comandos
-- **Function de comandos** → cliente MQTT no Event Grid → `cmd/tare`
-- **Application Insights** + IaC em **Bicep** + CI/CD em GitHub Actions
+- **Ingestion Azure Function** (.NET isolated) → validates the contract, detects meals/refills, online/offline status → **Azure SQL**
+- **MCP server** (C#, Azure Container Apps) → read-only SQL access; tare via HTTP to the Commands Function
+- **Commands Function** → MQTT client on Event Grid → `cmd/tare`
+- **Application Insights** + IaC in **Bicep** + CI/CD in GitHub Actions
 
-## Clean Architecture (backend .NET)
+## Clean Architecture (.NET backend)
 
-| Camada | Projeto | Responsabilidade | Pode depender de |
+| Layer | Project | Responsibility | May depend on |
 |---|---|---|---|
-| Domínio | `Feeder.Domain` | Entidades, VOs e regras de refeição, reabastecimento e status | nada |
-| Aplicação | `Feeder.Application` | Casos de uso, consultas das tools e portas | Domínio |
-| Infraestrutura | `Feeder.Infrastructure` | SQL, MQTT, relógio (implementa as portas) | Aplicação e Domínio |
-| Entrada | Functions e MCP | Triggers/tools → casos de uso; DI | Aplicação; Infra só no registro de DI |
+| Domain | `Feeder.Domain` | Entities, value objects, and meal/refill/status rules | nothing |
+| Application | `Feeder.Application` | Use cases, tool queries, and ports | Domain |
+| Infrastructure | `Feeder.Infrastructure` | SQL, MQTT, clock (implements ports) | Application and Domain |
+| Entry | Functions and MCP | Triggers/tools → use cases; DI | Application; Infrastructure only for DI registration |
 
-A lógica de negócio mora no Domínio; os casos de uso na Aplicação. Functions e MCP são só pontos de entrada. Só a ingestão grava telemetria interpretada; o MCP lê pelas consultas da Aplicação e zera pela Function de comandos.
+Business logic lives in Domain; use cases live in Application. Functions and MCP are entry points only. Only ingestion writes interpreted telemetry; MCP reads through Application queries and tares via the Commands Function.
 
-## Estrutura do repositório
+## Repository layout
 
 ```
 firmware/                 # ESP32 (Arduino C++)
-simulator/                # simulador do ESP32 em .NET
-contracts/                # contrato MQTT (JSON Schema + AsyncAPI)
+simulator/                # ESP32 simulator in .NET
+contracts/                # MQTT contract (JSON Schema + AsyncAPI)
 src/
   Feeder.Domain/
   Feeder.Application/
@@ -46,4 +46,4 @@ AGENTS.md
 
 ## Status
 
-Estrutura criada; nada implementado.
+Structure created; nothing implemented yet.

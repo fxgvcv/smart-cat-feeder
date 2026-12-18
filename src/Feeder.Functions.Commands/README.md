@@ -1,11 +1,11 @@
 # Feeder.Functions.Commands
 
-Azure Function (.NET isolado) de comandos.
+Commands Azure Function (.NET isolated).
 
-## Responsabilidade
+## Responsibility
 
 - Trigger: HTTP
-- Chamar `RequestTare` da Aplicação
-- A Function atua como cliente MQTT (via Infraestrutura) para publicar `cmd/tare`
+- Call Application `RequestTare`
+- The Function acts as an MQTT client (via Infrastructure) to publish `cmd/tare`
 
-Sem projeto `.csproj` ainda.
+No `.csproj` yet.

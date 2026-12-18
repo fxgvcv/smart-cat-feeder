@@ -1,9 +1,9 @@
 # ValueObjects/
 
-Objetos de valor. Previstos:
+Value objects. Planned:
 
-- `DeviceId` — identificador `feeder-NN`
-- `Weight` — massa em gramas
-- `RequestId` — correlação da tara (eco do campo MQTT `requestId`)
+- `DeviceId` — `feeder-NN` identifier
+- `Weight` — mass in grams
+- `RequestId` — tare correlation (echo of MQTT field `requestId`)
 
-Sem classes ainda.
+No classes yet.

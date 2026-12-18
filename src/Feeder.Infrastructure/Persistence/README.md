@@ -1,7 +1,7 @@
 # Persistence/
 
-Repositórios Azure SQL que implementam as portas de leitura/gravação da Aplicação.
+Azure SQL repositories that implement Application read/write ports.
 
-Acesso ao banco fica neste lugar (compartilhado pela ingestão e pelo MCP via DI).
+Database access lives here (shared by ingestion and MCP via DI).
 
-Sem código ainda.
+No code yet.

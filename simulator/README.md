@@ -1,14 +1,14 @@
 # simulator/
 
-Simulador do ESP32 em .NET.
+ESP32 simulator in .NET.
 
-## Responsabilidade
+## Responsibility
 
-Publicar mensagens MQTT idênticas às do firmware, seguindo o contrato em `contracts/`, para desenvolvimento sem hardware.
+Publish MQTT messages identical to the firmware, following the contract in `contracts/`, for development without hardware.
 
-## O que entra aqui
+## What belongs here
 
-- Projeto C# que emula telemetria, status (a cada 5 min) e resposta a `cmd/tare`
-- Configuração para Mosquitto local ou Event Grid
+- C# project that emulates telemetry, status (every 5 min), and `cmd/tare` responses
+- Configuration for local Mosquitto or Event Grid
 
-Nada implementado ainda.
+Nothing implemented yet.

@@ -1,5 +1,5 @@
 # infra/params/
 
-Arquivos de parâmetros Bicep por ambiente (dev, etc.).
+Bicep parameter files per environment (dev, etc.).
 
-Nenhum parâmetro criado ainda.
+No parameters created yet.

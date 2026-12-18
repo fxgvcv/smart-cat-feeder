@@ -1,12 +1,12 @@
 ---
-description: Infraestrutura Bicep e segurança Azure
+description: Bicep infrastructure and Azure security
 globs: infra/**
 ---
 
 # Infra (Bicep)
 
-- IaC apenas em Bicep sob `infra/` (`main.bicep` + `modules/` + `params/`).
-- Módulos previstos: eventgrid, eventhubs, function-app (2×), sql, containerapps, monitoring.
-- Preferir **identidade gerenciada**; nunca connection strings ou segredos no repositório.
-- Não criar recursos Azure nem rodar deploy nesta fase de estrutura.
-- CI/CD com path filters virá em `.github/workflows/` (hoje só há README lá).
+- IaC only in Bicep under `infra/` (`main.bicep` + `modules/` + `params/`).
+- Planned modules: eventgrid, eventhubs, function-app (×2), sql, containerapps, monitoring.
+- Prefer **managed identity**; never commit connection strings or secrets.
+- Do not create Azure resources or run deploy during this structure phase.
+- CI/CD with path filters will live in `.github/workflows/` (today only a README there).

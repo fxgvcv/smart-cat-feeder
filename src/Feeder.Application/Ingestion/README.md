@@ -1,11 +1,11 @@
 # Ingestion/
 
-Casos de uso de ingestão. Previstos:
+Ingestion use cases. Planned:
 
-- `ProcessTelemetryBatch` — valida contrato, detecta refeições/reabastecimentos, persiste
-- `ProcessDeviceStatus` — atualiza online/offline (status a cada 5 min; offline após 2 perdidos / 10 min ou Last Will)
-- `HandleTareResult` — processa `cmd/tare/result` vindo pela ingestão
+- `ProcessTelemetryBatch` — validate contract, detect meals/refills, persist
+- `ProcessDeviceStatus` — update online/offline (status every 5 min; offline after 2 missed / 10 min or Last Will)
+- `HandleTareResult` — process `cmd/tare/result` arriving through ingestion
 
-Fluxo: Event Hubs → Function de ingestão → estes casos de uso → repositórios.
+Flow: Event Hubs → ingestion Function → these use cases → repositories.
 
-Sem classes ainda.
+No classes yet.

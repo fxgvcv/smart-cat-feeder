@@ -1,5 +1,5 @@
 # Feeder.Infrastructure.IntegrationTests
 
-Testes de integração com SQL e MQTT reais em container.
+Integration tests with real SQL and MQTT in containers.
 
-Sem testes ainda.
+No tests yet.

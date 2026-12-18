@@ -1,8 +1,8 @@
 # Services/
 
-Serviços de domínio (regras puras). Previstos:
+Domain services (pure rules). Planned:
 
-- `MealDetector` — detecta refeições e reabastecimentos a partir das leituras
-- `DeviceStatusEvaluator` — avalia online/offline (Last Will ou 2 status perdidos / 10 min)
+- `MealDetector` — detects meals and refills from readings
+- `DeviceStatusEvaluator` — evaluates online/offline (Last Will or 2 missed status / 10 min)
 
-Sem classes ainda.
+No classes yet.

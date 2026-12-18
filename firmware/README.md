@@ -1,16 +1,16 @@
 # firmware/
 
-Firmware do ESP32 em C++ (Arduino).
+ESP32 firmware in C++ (Arduino).
 
-## Responsabilidade
+## Responsibility
 
-Ler o HX711, conectar Wi-Fi, sincronizar NTP, publicar telemetria e status MQTT e receber `cmd/tare`.
+Read the HX711, connect Wi-Fi, sync NTP, publish MQTT telemetry and status, and receive `cmd/tare`.
 
-## O que entra aqui
+## What belongs here
 
-- Sketch / PlatformIO do dispositivo
-- Publicação nos tópicos definidos em `contracts/`
-- Assinatura de `feeder/{deviceId}/cmd/#`
-- Wi-Fi e certificados em `secrets.h` (fora do git; ver `.gitignore`)
+- Device sketch / PlatformIO project
+- Publishing to topics defined in `contracts/`
+- Subscribing to `feeder/{deviceId}/cmd/#`
+- Wi-Fi and certificates in `secrets.h` (not in git; see `.gitignore`)
 
-Nada implementado ainda. Contrato: `contracts/README.md`.
+Nothing implemented yet. Contract: `contracts/README.md`.

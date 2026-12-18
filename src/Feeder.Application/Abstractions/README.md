@@ -1,6 +1,6 @@
 # Abstractions/
 
-Portas (interfaces) para a Infraestrutura implementar. Previstas:
+Ports (interfaces) for Infrastructure to implement. Planned:
 
 - `IReadingRepository`
 - `IMealRepository`
@@ -9,4 +9,4 @@ Portas (interfaces) para a Infraestrutura implementar. Previstas:
 - `ITareCommandPublisher`
 - `IClock`
 
-Sem interfaces ainda.
+No interfaces yet.

@@ -1,10 +1,10 @@
 # Entities/
 
-Entidades do domínio. Previstas:
+Domain entities. Planned:
 
-- `Reading` — leitura de peso
-- `Meal` — refeição detectada
-- `Refill` — reabastecimento detectado
-- `Device` — dispositivo e estado online/offline
+- `Reading` — weight reading
+- `Meal` — detected meal
+- `Refill` — detected refill
+- `Device` — device and online/offline state
 
-Sem classes ainda.
+No classes yet.

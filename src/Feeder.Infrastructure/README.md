@@ -1,15 +1,15 @@
 # Feeder.Infrastructure
 
-Adaptadores que implementam as portas de `Feeder.Application`. Pode depender de Application e Domain.
+Adapters that implement `Feeder.Application` ports. May depend on Application and Domain.
 
-## Pastas
+## Folders
 
-| Pasta | Conteúdo previsto |
+| Folder | Planned contents |
 |---|---|
-| `Persistence/` | Repositórios Azure SQL |
-| `Messaging/` | Cliente MQTT do Event Grid (publica `cmd/tare`) |
+| `Persistence/` | Azure SQL repositories |
+| `Messaging/` | Event Grid MQTT client (publishes `cmd/tare`) |
 | `Time/` | `SystemClock` (`IClock`) |
 
-Preferir identidade gerenciada nas conexões Azure. Escolha EF Core vs Dapper e biblioteca MQTT ainda em aberto.
+Prefer managed identity for Azure connections. EF Core vs Dapper and MQTT library still open.
 
-Nenhuma implementação ainda.
+Nothing implemented yet.

@@ -1,7 +1,7 @@
 # Messaging/
 
-Cliente MQTT do Event Grid que implementa `ITareCommandPublisher` (publica `cmd/tare`).
+Event Grid MQTT client that implements `ITareCommandPublisher` (publishes `cmd/tare`).
 
-Biblioteca MQTT do .NET ainda não escolhida (ver `docs/adr/`).
+.NET MQTT library not chosen yet (see `docs/adr/`).
 
-Sem código ainda.
+No code yet.

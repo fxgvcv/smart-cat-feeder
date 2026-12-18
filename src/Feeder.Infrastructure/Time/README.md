@@ -1,5 +1,5 @@
 # Time/
 
-Implementação de `IClock` baseada no relógio do sistema (`SystemClock`).
+`IClock` implementation based on the system clock (`SystemClock`).
 
-Sem código ainda.
+No code yet.

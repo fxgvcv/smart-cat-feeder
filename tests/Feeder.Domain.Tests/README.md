@@ -1,5 +1,5 @@
 # Feeder.Domain.Tests
 
-Testes das regras de domínio (refeição, reabastecimento, offline), sem mocks.
+Tests for domain rules (meal, refill, offline), without mocks.
 
-Sem testes ainda.
+No tests yet.

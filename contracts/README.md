@@ -1,89 +1,89 @@
-# Contrato MQTT (versão 1)
+# MQTT contract (version 1)
 
-Fonte da verdade das mensagens entre o dispositivo (ESP32 ou simulador) e a nuvem. Schemas em `schemas/`, exemplos em `examples/`, descrição AsyncAPI em `asyncapi.yaml`.
+Source of truth for messages between the device (ESP32 or simulator) and the cloud. Schemas in `schemas/`, examples in `examples/`, AsyncAPI description in `asyncapi.yaml`.
 
-## Convenções
+## Conventions
 
-| Convenção | Regra |
+| Convention | Rule |
 |---|---|
-| Formato | JSON em UTF-8, um objeto por mensagem, no máximo 512 bytes |
-| Nomes de campos | `snake_case`, **exceto** `requestId` (camelCase) em `cmd/tare` e `cmd/tare/result` |
-| Consumo | quem consome ignora campos desconhecidos |
-| Tempo | `ts` = epoch em milissegundos, UTC |
-| Unidades | massa em gramas (`_g`), duração em segundos (`_s`), sinal Wi-Fi em dBm |
-| Identificador | `deviceId` = client ID MQTT = nome no certificado; formato `feeder-NN` (ex.: `feeder-01`) |
-| Versão | sem campo `v` = versão 1 |
+| Format | UTF-8 JSON, one object per message, max 512 bytes |
+| Field names | `snake_case`, **except** `requestId` (camelCase) in `cmd/tare` and `cmd/tare/result` |
+| Consumption | consumers ignore unknown fields |
+| Time | `ts` = epoch milliseconds, UTC |
+| Units | mass in grams (`_g`), duration in seconds (`_s`), Wi-Fi signal in dBm |
+| Identifier | `deviceId` = MQTT client ID = certificate name; format `feeder-NN` (e.g. `feeder-01`) |
+| Version | no `v` field = version 1 |
 
-## Transporte
+## Transport
 
-- **Azure:** Event Grid MQTT broker, MQTT 3.1.1, porta 8883 com TLS 1.2+, certificado X.509 por dispositivo.
-- **Local:** Mosquitto na porta 1883, sem TLS.
-- Clean session = true. Keep-alive de 15 s.
-- **Last Will:** tópico `status`, payload `{"online": false}`, QoS 1, retido.
-- Cada dispositivo só publica em `feeder/{seu id}/telemetry`, `status` e `cmd/tare/result`, e só assina `feeder/{seu id}/cmd/#`.
+- **Azure:** Event Grid MQTT broker, MQTT 3.1.1, port 8883 with TLS 1.2+, X.509 certificate per device.
+- **Local:** Mosquitto on port 1883, no TLS.
+- Clean session = true. Keep-alive 15 s.
+- **Last Will:** `status` topic, payload `{"online": false}`, QoS 1, retained.
+- Each device publishes only to `feeder/{its id}/telemetry`, `status`, and `cmd/tare/result`, and subscribes only to `feeder/{its id}/cmd/#`.
 
-## Tópicos
+## Topics
 
-| Tópico | Direção | QoS | Retido | Quando |
+| Topic | Direction | QoS | Retained | When |
 |---|---|---|---|---|
-| `feeder/{deviceId}/telemetry` | ESP32 → nuvem | 0 | não | quando o peso muda 3 g ou mais desde o último envio, ou a cada 5 min como heartbeat |
-| `feeder/{deviceId}/status` | ESP32 → nuvem | 0 (Last Will: 1) | sim | no boot, a cada **5 min** e no Last Will |
-| `feeder/{deviceId}/cmd/tare` | nuvem → ESP32 | 1 | não | sob demanda |
-| `feeder/{deviceId}/cmd/tare/result` | ESP32 → nuvem | 0 | não | depois de cada `cmd/tare` |
+| `feeder/{deviceId}/telemetry` | ESP32 → cloud | 0 | no | when weight changes by 3 g or more since last send, or every 5 min as heartbeat |
+| `feeder/{deviceId}/status` | ESP32 → cloud | 0 (Last Will: 1) | yes | on boot, every **5 min**, and on Last Will |
+| `feeder/{deviceId}/cmd/tare` | cloud → ESP32 | 1 | no | on demand |
+| `feeder/{deviceId}/cmd/tare/result` | ESP32 → cloud | 0 | no | after each `cmd/tare` |
 
-**Offline na nuvem:** Last Will recebido, ou **dois** heartbeats de `status` perdidos (**10 min**, com publicação a cada 5 min).
+**Cloud offline rule:** Last Will received, or **two** missed `status` heartbeats (**10 min**, with publish every 5 min).
 
-## Mensagens
+## Messages
 
 ### `telemetry`
 
-| Campo | Tipo | Obrigatório | Descrição |
+| Field | Type | Required | Description |
 |---|---|---|---|
-| `ts` | inteiro | sim | ms (epoch, UTC), momento da leitura |
-| `weight_g` | número | sim | peso após a tara, uma casa decimal; entre −500 e 6000 |
-| `stable` | booleano | sim | `true` quando difere menos de 2 g da leitura anterior |
-| `seq` | inteiro | sim | contador que reinicia em 0 a cada boot |
+| `ts` | integer | yes | ms (epoch, UTC), reading time |
+| `weight_g` | number | yes | weight after tare, one decimal place; between −500 and 6000 |
+| `stable` | boolean | yes | `true` when within 2 g of the previous reading |
+| `seq` | integer | yes | counter that restarts at 0 on each boot |
 
-Schema: [`schemas/telemetry.schema.json`](schemas/telemetry.schema.json) · Exemplo: [`examples/telemetry.json`](examples/telemetry.json)
+Schema: [`schemas/telemetry.schema.json`](schemas/telemetry.schema.json) · Example: [`examples/telemetry.json`](examples/telemetry.json)
 
 ### `status`
 
-| Campo | Tipo | Obrigatório | Descrição |
+| Field | Type | Required | Description |
 |---|---|---|---|
-| `online` | booleano | sim | `false` só no Last Will |
-| `ts` | inteiro | sim, exceto no Last Will | ms (epoch, UTC) |
-| `fw` | string | sim, exceto no Last Will | versão do firmware em semver |
-| `uptime_s` | inteiro | sim, exceto no Last Will | segundos desde o boot |
-| `rssi` | inteiro | sim, exceto no Last Will | sinal do Wi-Fi em dBm |
-| `cal_factor` | número | sim, exceto no Last Will | fator de calibração do HX711 |
-| `last_tare_ts` | inteiro | sim, exceto no Last Will | última zeragem; 0 = nunca |
-| `time_synced` | booleano | sim, exceto no Last Will | relógio já sincronizado por NTP |
+| `online` | boolean | yes | `false` only on Last Will |
+| `ts` | integer | yes, except Last Will | ms (epoch, UTC) |
+| `fw` | string | yes, except Last Will | firmware version (semver) |
+| `uptime_s` | integer | yes, except Last Will | seconds since boot |
+| `rssi` | integer | yes, except Last Will | Wi-Fi signal in dBm |
+| `cal_factor` | number | yes, except Last Will | HX711 calibration factor |
+| `last_tare_ts` | integer | yes, except Last Will | last tare; 0 = never |
+| `time_synced` | boolean | yes, except Last Will | clock already synced via NTP |
 
-O schema aceita a forma completa (`online: true` + campos) e o Last Will (só `online: false`).
+The schema accepts the full form (`online: true` + fields) and the Last Will (only `online: false`).
 
-Schemas/exemplos: [`schemas/status.schema.json`](schemas/status.schema.json) · [`examples/status.json`](examples/status.json) · [`examples/status-lastwill.json`](examples/status-lastwill.json)
+Schemas/examples: [`schemas/status.schema.json`](schemas/status.schema.json) · [`examples/status.json`](examples/status.json) · [`examples/status-lastwill.json`](examples/status-lastwill.json)
 
-### `cmd/tare` e `cmd/tare/result`
+### `cmd/tare` and `cmd/tare/result`
 
-| Campo | Mensagem | Tipo | Obrigatório | Descrição |
+| Field | Message | Type | Required | Description |
 |---|---|---|---|---|
-| `requestId` | comando e resultado | string, até 36 caracteres | sim | gerado pela nuvem; o ESP32 só ecoa (camelCase) |
-| `ok` | resultado | booleano | sim | `true` se a tara foi feita e gravada |
-| `ts` | resultado | inteiro | sim | ms (epoch, UTC) |
-| `error` | resultado | string | quando `ok` = false | `HX711_NOT_READY` ou `INVALID_COMMAND` |
+| `requestId` | command and result | string, up to 36 characters | yes | generated by the cloud; ESP32 echoes it (camelCase) |
+| `ok` | result | boolean | yes | `true` if tare was applied and persisted |
+| `ts` | result | integer | yes | ms (epoch, UTC) |
+| `error` | result | string | when `ok` = false | `HX711_NOT_READY` or `INVALID_COMMAND` |
 
-Se o resultado não chegar em **10 s**, o backend reporta falha e não reenvia sozinho.
+If the result does not arrive within **10 s**, the backend reports failure and does not retry on its own.
 
-Schemas/exemplos: [`schemas/cmd-tare.schema.json`](schemas/cmd-tare.schema.json) · [`schemas/cmd-tare-result.schema.json`](schemas/cmd-tare-result.schema.json) · pasta [`examples/`](examples/)
+Schemas/examples: [`schemas/cmd-tare.schema.json`](schemas/cmd-tare.schema.json) · [`schemas/cmd-tare-result.schema.json`](schemas/cmd-tare-result.schema.json) · [`examples/`](examples/) folder
 
-## Tempo, ordem e duplicatas
+## Time, order, and duplicates
 
-- A ingestão guarda `ts` (medição) e `received_at` (chegada). Histórico e refeições usam `ts`.
-- Se `received_at − ts` passar de 60 s, ou `ts` estiver no futuro, a leitura recebe a marca `clock_skew` e fica fora da detecção de refeições.
-- Um salto em `seq` indica leituras perdidas; `seq` voltando a 0 indica reboot.
-- A chave única de uma leitura é `(deviceId, ts)`; repetidas são descartadas.
+- Ingestion stores `ts` (measurement) and `received_at` (arrival). History and meals use `ts`.
+- If `received_at − ts` exceeds 60 s, or `ts` is in the future, the reading is marked `clock_skew` and excluded from meal detection.
+- A jump in `seq` means lost readings; `seq` returning to 0 means reboot.
+- Unique key for a reading is `(deviceId, ts)`; duplicates are dropped.
 
-## Versionamento
+## Versioning
 
-- Acrescentar campo opcional ou tópico novo mantém a versão 1.
-- Remover, renomear, mudar tipo ou unidade, ou tornar um campo obrigatório cria a versão 2, que traz `"v": 2` no payload.
+- Adding an optional field or a new topic keeps version 1.
+- Removing, renaming, changing type or unit, or making a field required creates version 2, which includes `"v": 2` in the payload.
