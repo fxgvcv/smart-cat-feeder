@@ -1,0 +1,150 @@
+asyncapi: 2.6.0
+info:
+  title: Smart Cat Feeder MQTT API
+  version: "1.0.0"
+  description: |
+    MQTT contract v1 between the device (ESP32 or simulator) and the cloud.
+    Complements the JSON Schemas in `schemas/`.
+
+    - Status: publish every 5 minutes (plus boot and Last Will).
+    - Cloud offline: Last Will or two missed status heartbeats (10 min).
+    - `request_id` in cmd/tare and cmd/tare/result uses snake_case.
+
+defaultContentType: application/json
+
+servers:
+  azure:
+    url: mqtts://{namespace}.eventgrid.azure.net:8883
+    protocol: mqtt
+    description: Azure Event Grid MQTT broker (TLS 1.2+, X.509 per device)
+    variables:
+      namespace:
+        default: feeder
+        description: Event Grid MQTT namespace
+  local:
+    url: mqtt://localhost:1883
+    protocol: mqtt
+    description: Local Mosquitto without TLS
+
+channels:
+  feeder/{device_id}/telemetry:
+    description: Weight telemetry. QoS 0, not retained. Publish when weight changes ≥ 3 g or every 5 min (heartbeat).
+    parameters:
+      device_id:
+        $ref: "#/components/parameters/device_id"
+    publish:
+      operationId: publishTelemetry
+      summary: ESP32/simulator → cloud
+      message:
+        $ref: "#/components/messages/Telemetry"
+
+  feeder/{device_id}/status:
+    description: |
+      Device status. QoS 0 (Last Will QoS 1), retained.
+      Publish on boot, every 5 minutes, and on Last Will (`{"online": false}`).
+    parameters:
+      device_id:
+        $ref: "#/components/parameters/device_id"
+    publish:
+      operationId: publishStatus
+      summary: ESP32/simulator → cloud (includes Last Will)
+      message:
+        $ref: "#/components/messages/Status"
+
+  feeder/{device_id}/cmd/tare:
+    description: Tare command. QoS 1, not retained. On demand.
+    parameters:
+      device_id:
+        $ref: "#/components/parameters/device_id"
+    subscribe:
+      operationId: subscribeTareCommand
+      summary: Cloud → ESP32/simulator
+      message:
+        $ref: "#/components/messages/CmdTare"
+
+  feeder/{device_id}/cmd/tare/result:
+    description: Tare result. QoS 0, not retained. Cloud response timeout: 10 s (no automatic retry).
+    parameters:
+      device_id:
+        $ref: "#/components/parameters/device_id"
+    publish:
+      operationId: publishTareResult
+      summary: ESP32/simulator → cloud
+      message:
+        $ref: "#/components/messages/CmdTareResult"
+
+components:
+  parameters:
+    device_id:
+      description: MQTT client ID = certificate name; format feeder-NN
+      schema:
+        type: string
+        pattern: "^feeder-\\d{2}$"
+        examples:
+          - feeder-01
+
+  messages:
+    Telemetry:
+      name: Telemetry
+      title: Weight telemetry
+      contentType: application/json
+      payload:
+        $ref: "./schemas/telemetry.schema.json"
+      examples:
+        - name: sample
+          payload:
+            ts: 1765890000123
+            weight_g: 312.4
+            stable: true
+            seq: 1024
+
+    Status:
+      name: Status
+      title: Device status
+      contentType: application/json
+      payload:
+        $ref: "./schemas/status.schema.json"
+      examples:
+        - name: online
+          payload:
+            ts: 1765890060000
+            online: true
+            fw: "0.1.0"
+            uptime_s: 3600
+            rssi: -61
+            cal_factor: -7050.0
+            last_tare_ts: 1765886400000
+            time_synced: true
+        - name: lastWill
+          payload:
+            online: false
+
+    CmdTare:
+      name: CmdTare
+      title: Tare command
+      contentType: application/json
+      payload:
+        $ref: "./schemas/cmd-tare.schema.json"
+      examples:
+        - name: sample
+          payload:
+            request_id: "a1b2c3"
+
+    CmdTareResult:
+      name: CmdTareResult
+      title: Tare result
+      contentType: application/json
+      payload:
+        $ref: "./schemas/cmd-tare-result.schema.json"
+      examples:
+        - name: ok
+          payload:
+            request_id: "a1b2c3"
+            ok: true
+            ts: 1765890005000
+        - name: error
+          payload:
+            request_id: "a1b2c3"
+            ok: false
+            ts: 1765890005000
+            error: "HX711_NOT_READY"

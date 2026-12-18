@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "feeder/telemetry/v1",
+  "title": "Feeder telemetry v1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["ts", "weight_g", "stable", "seq"],
+  "properties": {
+    "ts": {
+      "type": "integer",
+      "minimum": 1700000000000,
+      "description": "Epoch milliseconds UTC of the reading"
+    },
+    "weight_g": {
+      "type": "number",
+      "minimum": -500,
+      "maximum": 6000,
+      "description": "Weight after tare, grams, one decimal place"
+    },
+    "stable": {
+      "type": "boolean",
+      "description": "True when weight differs by less than 2 g from the previous reading"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Counter that restarts at 0 on each boot"
+    }
+  }
+}
