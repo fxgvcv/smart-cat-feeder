@@ -1,0 +1,23 @@
+---
+description: Git branching convention (dual-trunk TBD)
+alwaysApply: true
+---
+
+# Git branching
+
+Follow ADR [`docs/adr/0010-git-branching-strategy.md`](docs/adr/0010-git-branching-strategy.md). Do not invent alternate long-lived branch layouts.
+
+## Long-lived
+
+| Branch | Use for |
+|---|---|
+| `trunk/cloud` | Cloud/backend/infra day-to-day integration |
+| `trunk/firmware` | Firmware day-to-day integration |
+| `main` | Product integration / release baseline only |
+
+## Short-lived
+
+- `feature/<name>` — new work (branch from the owning trunk)
+- `bugfix/<name>` — fixes (branch from the owning trunk)
+
+Keep these short-lived; merge back into the trunk you branched from. Promote compatible cloud + firmware + `contracts/` to `main` deliberately. No CI details here — see the ADR.
