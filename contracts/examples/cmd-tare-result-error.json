@@ -1,0 +1,6 @@
+{
+  "requestId": "a1b2c3",
+  "ok": false,
+  "ts": 1765890005000,
+  "error": "HX711_NOT_READY"
+}

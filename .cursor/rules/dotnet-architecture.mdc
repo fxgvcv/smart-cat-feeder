@@ -1,0 +1,22 @@
+---
+description: Clean Architecture do backend .NET
+globs: src/**,tests/**
+---
+
+# Backend .NET — Clean Architecture
+
+## Dependências permitidas
+
+| Projeto | Pode depender de |
+|---|---|
+| `Feeder.Domain` | nada |
+| `Feeder.Application` | Domain |
+| `Feeder.Infrastructure` | Application, Domain |
+| Functions / MCP | Application; Infrastructure **só** no registro de DI |
+
+- Regras de negócio em Domain; casos de uso e portas em Application; SQL/MQTT/relógio em Infrastructure.
+- Entradas (Functions, MCP) só chamam casos de uso — não acessam SQL/MQTT direto.
+- Só a ingestão grava telemetria interpretada; MCP lê via Queries e tara via HTTP na Function de comandos.
+- Offline: Last Will ou 2 status perdidos (10 min com heartbeat de 5 min) — ver `src/Feeder.Domain/README.md`.
+- Nomes de código e commits em inglês; docs em português.
+- Sem `.csproj`/implementação até a tarefa pedir; `Feeder.Architecture.Tests` documenta a regra de dependência.

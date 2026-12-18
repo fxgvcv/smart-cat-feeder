@@ -1,0 +1,10 @@
+{
+  "ts": 1765890060000,
+  "online": true,
+  "fw": "0.1.0",
+  "uptime_s": 3600,
+  "rssi": -61,
+  "cal_factor": -7050.0,
+  "last_tare_ts": 1765886400000,
+  "time_synced": true
+}

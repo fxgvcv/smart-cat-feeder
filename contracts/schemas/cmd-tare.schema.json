@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "feeder/cmd-tare/v1",
+  "title": "Feeder cmd/tare v1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["requestId"],
+  "properties": {
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 36,
+      "description": "Cloud-generated correlation id; ESP32 echoes it (camelCase)"
+    }
+  }
+}

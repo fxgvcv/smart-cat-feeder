@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "feeder/cmd-tare-result/v1",
+  "title": "Feeder cmd/tare/result v1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["requestId", "ok", "ts"],
+  "properties": {
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 36,
+      "description": "Echo of the command requestId (camelCase)"
+    },
+    "ok": {
+      "type": "boolean",
+      "description": "True if tare was applied and persisted"
+    },
+    "ts": {
+      "type": "integer",
+      "minimum": 1700000000000,
+      "description": "Epoch milliseconds UTC of the result"
+    },
+    "error": {
+      "type": "string",
+      "enum": ["HX711_NOT_READY", "INVALID_COMMAND"],
+      "description": "Present when ok is false"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "ok": { "const": false } },
+        "required": ["ok"]
+      },
+      "then": {
+        "required": ["error"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "feeder/status/v1",
+  "title": "Feeder status v1",
+  "description": "Accepts the full online payload and the Last Will payload {\"online\": false}",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "online",
+        "ts",
+        "fw",
+        "uptime_s",
+        "rssi",
+        "cal_factor",
+        "last_tare_ts",
+        "time_synced"
+      ],
+      "properties": {
+        "online": { "const": true },
+        "ts": {
+          "type": "integer",
+          "minimum": 1700000000000,
+          "description": "Epoch milliseconds UTC"
+        },
+        "fw": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+",
+          "description": "Firmware semver"
+        },
+        "uptime_s": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Seconds since boot"
+        },
+        "rssi": {
+          "type": "integer",
+          "description": "Wi-Fi signal strength in dBm"
+        },
+        "cal_factor": {
+          "type": "number",
+          "description": "HX711 calibration factor"
+        },
+        "last_tare_ts": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Last tare epoch ms; 0 = never"
+        },
+        "time_synced": {
+          "type": "boolean",
+          "description": "Clock synchronized via NTP"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["online"],
+      "properties": {
+        "online": { "const": false }
+      }
+    }
+  ]
+}

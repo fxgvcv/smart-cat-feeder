@@ -1,0 +1,13 @@
+---
+description: Contrato MQTT — fonte da verdade
+globs: contracts/**
+---
+
+# Contracts
+
+- `contracts/` é a fonte da verdade. Schemas em `schemas/`, exemplos em `examples/`, AsyncAPI em `asyncapi.yaml`.
+- Não duplique o contrato em código: referencie estes arquivos.
+- Campos em `snake_case`, **exceto** `requestId` (camelCase) em cmd/tare e resultado.
+- Status a cada **5 min**; offline após **2** heartbeats perdidos (**10 min**) — alinhar Domain e AsyncAPI.
+- Versionamento: campo opcional/tópico novo = v1; breaking = v2 com `"v": 2` no payload (detalhes em `contracts/README.md`).
+- Validação no CI virá depois; mantenha schemas e exemplos coerentes entre si.
