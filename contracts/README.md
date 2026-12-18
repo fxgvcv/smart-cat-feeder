@@ -11,7 +11,7 @@ Source of truth for messages between the device (ESP32 or simulator) and the clo
 | Consumption | consumers ignore unknown fields |
 | Time | `ts` = epoch milliseconds, UTC |
 | Units | mass in grams (`_g`), duration in seconds (`_s`), Wi-Fi signal in dBm |
-| Identifier | `deviceId` = MQTT client ID = certificate name; format `feeder-NN` (e.g. `feeder-01`) |
+| Identifier | `device_id` = MQTT client ID = certificate name; format `feeder-NN` (e.g. `feeder-01`) |
 | Version | no `v` field = version 1 |
 
 ## Transport
@@ -26,10 +26,10 @@ Source of truth for messages between the device (ESP32 or simulator) and the clo
 
 | Topic | Direction | QoS | Retained | When |
 |---|---|---|---|---|
-| `feeder/{deviceId}/telemetry` | ESP32 → cloud | 0 | no | when weight changes by 3 g or more since last send, or every 5 min as heartbeat |
-| `feeder/{deviceId}/status` | ESP32 → cloud | 0 (Last Will: 1) | yes | on boot, every **5 min**, and on Last Will |
-| `feeder/{deviceId}/cmd/tare` | cloud → ESP32 | 1 | no | on demand |
-| `feeder/{deviceId}/cmd/tare/result` | ESP32 → cloud | 0 | no | after each `cmd/tare` |
+| `feeder/{device_id}/telemetry` | ESP32 → cloud | 0 | no | when weight changes by 3 g or more since last send, or every 5 min as heartbeat |
+| `feeder/{device_id}/status` | ESP32 → cloud | 0 (Last Will: 1) | yes | on boot, every **5 min**, and on Last Will |
+| `feeder/{device_id}/cmd/tare` | cloud → ESP32 | 1 | no | on demand |
+| `feeder/{device_id}/cmd/tare/result` | ESP32 → cloud | 0 | no | after each `cmd/tare` |
 
 **Cloud offline rule:** Last Will received, or **two** missed `status` heartbeats (**10 min**, with publish every 5 min).
 
@@ -81,7 +81,7 @@ Schemas/examples: [`schemas/cmd-tare.schema.json`](schemas/cmd-tare.schema.json)
 - Ingestion stores `ts` (measurement) and `received_at` (arrival). History and meals use `ts`.
 - If `received_at − ts` exceeds 60 s, or `ts` is in the future, the reading is marked `clock_skew` and excluded from meal detection.
 - A jump in `seq` means lost readings; `seq` returning to 0 means reboot.
-- Unique key for a reading is `(deviceId, ts)`; duplicates are dropped.
+- Unique key for a reading is `(device_id, ts)`; duplicates are dropped.
 
 ## Versioning
 

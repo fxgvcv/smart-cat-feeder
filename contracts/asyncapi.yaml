@@ -27,46 +27,46 @@ servers:
     description: Local Mosquitto without TLS
 
 channels:
-  feeder/{deviceId}/telemetry:
+  feeder/{device_id}/telemetry:
     description: Weight telemetry. QoS 0, not retained. Publish when weight changes ≥ 3 g or every 5 min (heartbeat).
     parameters:
-      deviceId:
-        $ref: "#/components/parameters/deviceId"
+      device_id:
+        $ref: "#/components/parameters/device_id"
     publish:
       operationId: publishTelemetry
       summary: ESP32/simulator → cloud
       message:
         $ref: "#/components/messages/Telemetry"
 
-  feeder/{deviceId}/status:
+  feeder/{device_id}/status:
     description: |
       Device status. QoS 0 (Last Will QoS 1), retained.
       Publish on boot, every 5 minutes, and on Last Will (`{"online": false}`).
     parameters:
-      deviceId:
-        $ref: "#/components/parameters/deviceId"
+      device_id:
+        $ref: "#/components/parameters/device_id"
     publish:
       operationId: publishStatus
       summary: ESP32/simulator → cloud (includes Last Will)
       message:
         $ref: "#/components/messages/Status"
 
-  feeder/{deviceId}/cmd/tare:
+  feeder/{device_id}/cmd/tare:
     description: Tare command. QoS 1, not retained. On demand.
     parameters:
-      deviceId:
-        $ref: "#/components/parameters/deviceId"
+      device_id:
+        $ref: "#/components/parameters/device_id"
     subscribe:
       operationId: subscribeTareCommand
       summary: Cloud → ESP32/simulator
       message:
         $ref: "#/components/messages/CmdTare"
 
-  feeder/{deviceId}/cmd/tare/result:
+  feeder/{device_id}/cmd/tare/result:
     description: Tare result. QoS 0, not retained. Cloud response timeout: 10 s (no automatic retry).
     parameters:
-      deviceId:
-        $ref: "#/components/parameters/deviceId"
+      device_id:
+        $ref: "#/components/parameters/device_id"
     publish:
       operationId: publishTareResult
       summary: ESP32/simulator → cloud
@@ -75,7 +75,7 @@ channels:
 
 components:
   parameters:
-    deviceId:
+    device_id:
       description: MQTT client ID = certificate name; format feeder-NN
       schema:
         type: string
