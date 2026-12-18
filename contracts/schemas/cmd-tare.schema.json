@@ -4,13 +4,13 @@
   "title": "Feeder cmd/tare v1",
   "type": "object",
   "additionalProperties": true,
-  "required": ["requestId"],
+  "required": ["request_id"],
   "properties": {
-    "requestId": {
+    "request_id": {
       "type": "string",
       "minLength": 1,
       "maxLength": 36,
-      "description": "Cloud-generated correlation id; ESP32 echoes it (camelCase)"
+      "description": "Cloud-generated correlation id; ESP32 echoes it"
     }
   }
 }

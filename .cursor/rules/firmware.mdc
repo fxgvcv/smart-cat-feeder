@@ -10,5 +10,5 @@ globs: firmware/**
 - Wi-Fi, certificates, and secrets live in `secrets.h` — never in git.
 - Status: publish on boot, every **5 minutes**, and via Last Will `{"online": false}` (QoS 1, retained).
 - Telemetry: change ≥ 3 g or heartbeat every 5 min.
-- In `cmd/tare` / `cmd/tare/result`, echo `requestId` in **camelCase** without renaming.
+- In `cmd/tare` / `cmd/tare/result`, echo `request_id` (snake_case) without renaming.
 - Do not invent fields outside contract v1; changes follow the versioning rules in `contracts/README.md`.

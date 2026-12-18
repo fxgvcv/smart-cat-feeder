@@ -4,13 +4,13 @@
   "title": "Feeder cmd/tare/result v1",
   "type": "object",
   "additionalProperties": true,
-  "required": ["requestId", "ok", "ts"],
+  "required": ["request_id", "ok", "ts"],
   "properties": {
-    "requestId": {
+    "request_id": {
       "type": "string",
       "minLength": 1,
       "maxLength": 36,
-      "description": "Echo of the command requestId (camelCase)"
+      "description": "Echo of the command request_id"
     },
     "ok": {
       "type": "boolean",

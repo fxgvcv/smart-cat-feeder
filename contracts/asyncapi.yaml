@@ -8,7 +8,7 @@ info:
 
     - Status: publish every 5 minutes (plus boot and Last Will).
     - Cloud offline: Last Will or two missed status heartbeats (10 min).
-    - `requestId` in cmd/tare and cmd/tare/result stays camelCase.
+    - `request_id` in cmd/tare and cmd/tare/result uses snake_case.
 
 defaultContentType: application/json
 
@@ -128,7 +128,7 @@ components:
       examples:
         - name: sample
           payload:
-            requestId: "a1b2c3"
+            request_id: "a1b2c3"
 
     CmdTareResult:
       name: CmdTareResult
@@ -139,12 +139,12 @@ components:
       examples:
         - name: ok
           payload:
-            requestId: "a1b2c3"
+            request_id: "a1b2c3"
             ok: true
             ts: 1765890005000
         - name: error
           payload:
-            requestId: "a1b2c3"
+            request_id: "a1b2c3"
             ok: false
             ts: 1765890005000
             error: "HX711_NOT_READY"
