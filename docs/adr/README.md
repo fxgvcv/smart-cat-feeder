@@ -13,6 +13,13 @@ List of decisions already taken. Each item should become a formal ADR later.
 7. **MCP on Container Apps with Docker** (chosen to practice Docker; alternative: Functions)
 8. **Bicep** as IaC
 9. **Clean Architecture** for the .NET backend (Domain, Application, Infrastructure, and entries)
+10. **Git branching — dual-trunk TBD** with `trunk/cloud`, `trunk/firmware`, and product integration on `main` — see [`0010-git-branching-strategy.md`](0010-git-branching-strategy.md)
+
+## Formal ADRs
+
+| ADR | Title |
+|---|---|
+| [0010](0010-git-branching-strategy.md) | Git branching — dual-trunk TBD with product integration |
 
 ## Open (do not decide yet)
 

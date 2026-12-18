@@ -44,6 +44,10 @@ docs/adr/
 AGENTS.md
 ```
 
+## Git flow
+
+Trunk Based Development with two area trunks and one product line: day-to-day work lands on `trunk/cloud` or `trunk/firmware` via short-lived `feature/<name>` / `bugfix/<name>` branches; `main` holds the integrated product baseline. Details: [`docs/adr/0010-git-branching-strategy.md`](docs/adr/0010-git-branching-strategy.md).
+
 ## Status
 
 Structure created; nothing implemented yet.
