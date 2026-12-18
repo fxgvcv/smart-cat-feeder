@@ -54,6 +54,9 @@ appsettings.*.local.json
 .DS_Store
 Thumbs.db
 
+# Bicep build output (compiled ARM JSON)
+infra/**/*.json
+
 # Logs and temp
 *.log
 tmp/
