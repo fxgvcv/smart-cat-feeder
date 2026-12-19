@@ -57,18 +57,25 @@ There is no `roles.bicep`. Role assignments live next to the resource that owns 
 
 ## Permissions matrix
 
-Azure RBAC assigned by this IaC. Storage role choices follow [Configure connections in Azure Functions](https://learn.microsoft.com/en-us/azure/azure-functions/manage-connections): **Storage Blob Data Owner** is the minimum for identity-based `AzureWebJobsStorage`; **Storage Table Data Contributor** is required so the host can persist diagnostic events when the app cannot start. **Storage Queue Data Contributor** is documented for blob triggers and Durable Functions, which this project does not use.
+Azure RBAC assigned by this IaC. Each Function’s storage roles are scoped to that Function’s own storage account.
 
 | Identity | Role | Scope | Where created | Why |
 |---|---|---|---|---|
 | Event Grid namespace (system-assigned) | Event Grid Data Sender | Custom MQTT routing topic (`{prefix}-egt-mqtt`) | `modules/eventgrid.bicep` | Namespace routing writes CloudEvents to the custom topic. Event Hubs delivery today is the custom-topic event subscription, so the namespace MI does **not** get Event Hubs Data Sender. |
 | Ingestion Function (system-assigned) | Azure Event Hubs Data Receiver | Event hub `feeder-telemetry` | `modules/rbac-eventhubs-data-receiver.bicep` (from `main.bicep`) | Event Hubs trigger on ingestion. Scoped to the hub, not the whole namespace. Helper stays out of `eventhubs.bicep` to avoid a cycle with the Function identity. |
-| Ingestion Function (system-assigned) | Storage Blob Data Owner | Ingestion storage account | `modules/function-app.bicep` | Flex host `AzureWebJobsStorage` with managed identity; Event Hubs trigger checkpoints use blobs in that account. |
-| Ingestion Function (system-assigned) | Storage Table Data Contributor | Ingestion storage account | `modules/function-app.bicep` | Host diagnostic events in Table Storage when the app cannot start. |
-| Commands Function (system-assigned) | Storage Blob Data Owner | Commands storage account | `modules/function-app.bicep` | Flex host `AzureWebJobsStorage` with managed identity. HTTP trigger needs no extra storage role. |
-| Commands Function (system-assigned) | Storage Table Data Contributor | Commands storage account | `modules/function-app.bicep` | Host diagnostic events in Table Storage when the app cannot start. |
+| Ingestion Function (system-assigned) | Storage Blob Data Owner | Ingestion storage account | `modules/function-app.bicep` | **Kept.** Flex Consumption host: Blob deploy package, function keys, and Event Hubs trigger checkpoints. |
+| Ingestion Function (system-assigned) | Storage Table Data Contributor | Ingestion storage account | `modules/function-app.bicep` | **Kept.** Runtime writes diagnostic events to Table Storage (warning AZFD0003); without it, startup-failure diagnostics are lost. |
+| Ingestion Function (system-assigned) | Storage Queue Data Contributor | Ingestion storage account | Not assigned | **Removed.** No trigger uses a queue: HTTP does not use storage and Event Hubs stores checkpoints in Blob. Restore if a Queue trigger, event-based Blob trigger, or Durable Functions is added. |
+| Commands Function (system-assigned) | Storage Blob Data Owner | Commands storage account | `modules/function-app.bicep` | **Kept.** Flex Consumption host: Blob deploy package, function keys, and Event Hubs trigger checkpoints. |
+| Commands Function (system-assigned) | Storage Table Data Contributor | Commands storage account | `modules/function-app.bicep` | **Kept.** Runtime writes diagnostic events to Table Storage (warning AZFD0003); without it, startup-failure diagnostics are lost. |
+| Commands Function (system-assigned) | Storage Queue Data Contributor | Commands storage account | Not assigned | **Removed.** No trigger uses a queue: HTTP does not use storage and Event Hubs stores checkpoints in Blob. Restore if a Queue trigger, event-based Blob trigger, or Durable Functions is added. |
 | MCP Container App (system-assigned) | *(none in this IaC)* | — | — | System-assigned identity is created for SQL Entra auth. No Azure RBAC role is assigned: SQL uses database roles, and App Insights uses a connection string. |
 | SQL Server (system-assigned) | *(no Azure RBAC in this IaC)* | — | Identity enabled in `modules/sql.bicep` | The server identity must resolve Entra principals for `CREATE USER … FROM EXTERNAL PROVIDER`. Grant **Directory Readers** (or equivalent Graph permission) after deploy; that grant is not in Bicep. |
+
+Sources:
+
+- https://learn.microsoft.com/azure/azure-functions/storage-considerations
+- https://learn.microsoft.com/azure/azure-functions/errors-diagnostics/diagnostic-events/azfd0003
 
 ### SQL data access
 
