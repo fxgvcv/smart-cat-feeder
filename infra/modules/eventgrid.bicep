@@ -10,33 +10,20 @@ param tags object = {}
 @description('Resource ID of the Event Hub that receives routed MQTT messages (CloudEvents).')
 param eventHubResourceId string
 
-@description('Resource ID of the Event Hubs namespace (role assignment scope for Data Sender).')
-param eventHubsNamespaceId string
-
 @description('Throughput units for the Event Grid namespace SKU.')
 @minValue(1)
 @maxValue(40)
 param capacity int = 1
 
-@description('MQTT topic templates matching contracts/ (device_id wildcard).')
-param topicTemplates array = [
-  'feeder/+/telemetry'
-  'feeder/+/status'
-  'feeder/+/cmd/tare'
-  'feeder/+/cmd/tare/result'
-]
-
-// Built-in roles
-var eventHubsDataSenderRoleId = '2b629674-e913-4c01-ae53-ef4638d8f975'
+// Event Grid Data Sender — namespace MI publishes routed MQTT CloudEvents to the custom topic.
 var eventGridDataSenderRoleId = 'd5a91429-5739-47e2-a06b-3470a27159e7'
 
 var namespaceName = '${namePrefix}-egns'
 var customTopicName = '${namePrefix}-egt-mqtt'
-var topicSpaceName = 'feeder-topics'
 var subscriptionName = 'mqtt-to-eventhubs'
 
 // Custom Event Grid topic used as MQTT route destination.
-// See README.md in this folder for why this is preferred over namespace-topic routing in a single Bicep deploy.
+// See eventgrid.README.md for why this is preferred over namespace-topic routing in a single Bicep deploy.
 resource mqttRouteTopic 'Microsoft.EventGrid/topics@2025-02-15' = {
   name: customTopicName
   location: location
@@ -73,36 +60,115 @@ resource eventGridNamespace 'Microsoft.EventGrid/namespaces@2024-06-01-preview' 
   }
 }
 
-resource topicSpace 'Microsoft.EventGrid/namespaces/topicSpaces@2024-06-01-preview' = {
+// Device uplink: ${client.authenticationName} must equal device_id (contract: feeder-NN).
+resource deviceUplinkSpace 'Microsoft.EventGrid/namespaces/topicSpaces@2024-06-01-preview' = {
   parent: eventGridNamespace
-  name: topicSpaceName
+  name: 'device-uplink'
   properties: {
-    description: 'MQTT topic space for Smart Cat Feeder contract topics (feeder/{device_id}/…).'
-    topicTemplates: topicTemplates
+    description: 'Device publish topics scoped to the client authentication name.'
+    topicTemplates: [
+      'feeder/${'$'}{client.authenticationName}/telemetry'
+      'feeder/${'$'}{client.authenticationName}/status'
+      'feeder/${'$'}{client.authenticationName}/cmd/tare/result'
+    ]
   }
 }
 
-// Portfolio defaults: all authenticated clients may publish and subscribe on the feeder topic space.
-// Tighten with client groups once device and commands identities are provisioned.
-resource publisherBinding 'Microsoft.EventGrid/namespaces/permissionBindings@2024-06-01-preview' = {
+// Device downlink: each device may subscribe only under its own cmd/# tree.
+resource deviceDownlinkSpace 'Microsoft.EventGrid/namespaces/topicSpaces@2024-06-01-preview' = {
   parent: eventGridNamespace
-  name: 'feeder-publishers'
+  name: 'device-downlink'
   properties: {
-    description: 'Allow publishers on feeder topic space'
-    clientGroupName: '$all'
+    description: 'Device subscribe filter scoped to the client authentication name.'
+    topicTemplates: [
+      'feeder/${'$'}{client.authenticationName}/cmd/#'
+    ]
+  }
+}
+
+// Commands Function publishes tare to any device; it must not use a device authentication name.
+resource commandsPublishSpace 'Microsoft.EventGrid/namespaces/topicSpaces@2024-06-01-preview' = {
+  parent: eventGridNamespace
+  name: 'commands-publish'
+  properties: {
+    description: 'Commands Function publish target for tare commands.'
+    topicTemplates: [
+      'feeder/+/cmd/tare'
+    ]
+  }
+}
+
+resource commandsSubscribeSpace 'Microsoft.EventGrid/namespaces/topicSpaces@2024-06-01-preview' = {
+  parent: eventGridNamespace
+  name: 'commands-subscribe'
+  properties: {
+    description: 'Commands Function subscribe target for tare results (10 s timeout in the contract).'
+    topicTemplates: [
+      'feeder/+/cmd/tare/result'
+    ]
+  }
+}
+
+// Groups stay empty until MQTT clients are registered with matching attributes.role.
+resource devicesGroup 'Microsoft.EventGrid/namespaces/clientGroups@2024-06-01-preview' = {
+  parent: eventGridNamespace
+  name: 'devices'
+  properties: {
+    description: 'Feeder devices. Register each client with attributes.role = device and authenticationName = device_id.'
+    query: 'attributes.role = "device"'
+  }
+}
+
+resource commandsGroup 'Microsoft.EventGrid/namespaces/clientGroups@2024-06-01-preview' = {
+  parent: eventGridNamespace
+  name: 'commands'
+  properties: {
+    description: 'Commands Function MQTT client. Register with attributes.role = commands.'
+    query: 'attributes.role = "commands"'
+  }
+}
+
+resource devicesPublish 'Microsoft.EventGrid/namespaces/permissionBindings@2024-06-01-preview' = {
+  parent: eventGridNamespace
+  name: 'devices-publish-uplink'
+  properties: {
+    description: 'Devices publish only to their own telemetry, status, and tare result topics.'
+    clientGroupName: devicesGroup.name
     permission: 'Publisher'
-    topicSpaceName: topicSpace.name
+    topicSpaceName: deviceUplinkSpace.name
   }
 }
 
-resource subscriberBinding 'Microsoft.EventGrid/namespaces/permissionBindings@2024-06-01-preview' = {
+resource devicesSubscribe 'Microsoft.EventGrid/namespaces/permissionBindings@2024-06-01-preview' = {
   parent: eventGridNamespace
-  name: 'feeder-subscribers'
+  name: 'devices-subscribe-cmd'
   properties: {
-    description: 'Allow subscribers on feeder topic space'
-    clientGroupName: '$all'
+    description: 'Devices subscribe only to their own cmd/# tree.'
+    clientGroupName: devicesGroup.name
     permission: 'Subscriber'
-    topicSpaceName: topicSpace.name
+    topicSpaceName: deviceDownlinkSpace.name
+  }
+}
+
+resource commandsPublish 'Microsoft.EventGrid/namespaces/permissionBindings@2024-06-01-preview' = {
+  parent: eventGridNamespace
+  name: 'commands-publish-tare'
+  properties: {
+    description: 'Commands Function publishes feeder/{device_id}/cmd/tare.'
+    clientGroupName: commandsGroup.name
+    permission: 'Publisher'
+    topicSpaceName: commandsPublishSpace.name
+  }
+}
+
+resource commandsSubscribe 'Microsoft.EventGrid/namespaces/permissionBindings@2024-06-01-preview' = {
+  parent: eventGridNamespace
+  name: 'commands-subscribe-result'
+  properties: {
+    description: 'Commands Function subscribes to feeder/{device_id}/cmd/tare/result.'
+    clientGroupName: commandsGroup.name
+    permission: 'Subscriber'
+    topicSpaceName: commandsSubscribeSpace.name
   }
 }
 
@@ -118,6 +184,9 @@ resource eventGridDataSenderRole 'Microsoft.Authorization/roleAssignments@2022-0
 }
 
 // Push MQTT-routed CloudEvents from the custom topic to Event Hubs.
+// Delivery uses the Event Grid first-party service, not the namespace MI.
+// Do not grant Azure Event Hubs Data Sender to the namespace MI on this path;
+// that grant belongs with a later namespace-topic migration.
 resource mqttToEventHubs 'Microsoft.EventGrid/eventSubscriptions@2025-02-15' = {
   name: subscriptionName
   scope: mqttRouteTopic
@@ -130,25 +199,6 @@ resource mqttToEventHubs 'Microsoft.EventGrid/eventSubscriptions@2025-02-15' = {
       }
     }
   }
-  dependsOn: [
-    eventHubsSenderRole
-  ]
-}
-
-resource eventHubNamespaceScope 'Microsoft.EventHub/namespaces@2024-01-01' existing = {
-  name: last(split(eventHubsNamespaceId, '/'))
-}
-
-// Event Grid delivery into Event Hubs (Microsoft-managed for classic custom-topic subscriptions).
-// Also grant the namespace MI sender rights for future namespace-topic / MI push migrations.
-resource eventHubsSenderRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(eventHubsNamespaceId, eventGridNamespace.id, eventHubsDataSenderRoleId)
-  scope: eventHubNamespaceScope
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', eventHubsDataSenderRoleId)
-    principalId: eventGridNamespace.identity.principalId
-    principalType: 'ServicePrincipal'
-  }
 }
 
 output namespaceId string = eventGridNamespace.id
@@ -158,5 +208,4 @@ output mqttHostname string = '${eventGridNamespace.name}.eventgrid.azure.net'
 output mqttPort int = 8883
 output routeTopicId string = mqttRouteTopic.id
 output routeTopicName string = mqttRouteTopic.name
-output topicSpaceName string = topicSpace.name
 output eventSubscriptionName string = mqttToEventHubs.name

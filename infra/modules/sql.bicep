@@ -43,6 +43,10 @@ resource sqlServer 'Microsoft.Sql/servers@2024-05-01-preview' = {
   name: serverName
   location: location
   tags: tags
+  // Required so CREATE USER … FROM EXTERNAL PROVIDER can resolve Entra principals.
+  identity: {
+    type: 'SystemAssigned'
+  }
   properties: {
     version: '12.0'
     publicNetworkAccess: 'Enabled'
@@ -90,6 +94,7 @@ resource allowAzureServicesFirewall 'Microsoft.Sql/servers/firewallRules@2024-05
 
 output serverId string = sqlServer.id
 output serverName string = sqlServer.name
+output serverPrincipalId string = sqlServer.identity.principalId
 output fullyQualifiedDomainName string = sqlServer.properties.fullyQualifiedDomainName
 output databaseId string = sqlDatabase.id
 output databaseName string = sqlDatabase.name

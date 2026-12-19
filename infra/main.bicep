@@ -74,7 +74,6 @@ module eventgrid 'modules/eventgrid.bicep' = {
     namePrefix: namePrefix
     tags: tags
     eventHubResourceId: eventhubs.outputs.eventHubId
-    eventHubsNamespaceId: eventhubs.outputs.namespaceId
   }
 }
 
@@ -189,6 +188,8 @@ output eventHubNamespace string = eventhubs.outputs.namespaceName
 output eventHubName string = eventhubs.outputs.eventHubName
 output sqlServerFqdn string = sql.outputs.fullyQualifiedDomainName
 output sqlDatabaseName string = sql.outputs.databaseName
+output sqlServerPrincipalId string = sql.outputs.serverPrincipalId
+output sqlServerName string = sql.outputs.serverName
 output ingestionFunctionAppName string = ingestion.outputs.functionAppName
 output ingestionPrincipalId string = ingestion.outputs.principalId
 output commandsFunctionAppName string = commands.outputs.functionAppName
