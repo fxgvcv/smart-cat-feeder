@@ -7,7 +7,7 @@ Provisions the **Azure Event Grid Namespace MQTT broker** and wires MQTT traffic
 | Resource | Type | Notes |
 |---|---|---|
 | Event Grid Namespace | `Microsoft.EventGrid/namespaces` | MQTT broker (`topicSpacesConfiguration.state = Enabled`), system-assigned MI |
-| Topic spaces | `…/topicSpaces` | Device uplink/downlink use `${client.authenticationName}`; commands use `feeder/+/cmd/…` |
+| Topic spaces | `…/topicSpaces` | Device uplink/downlink use `${client.authenticationName}`; commands publish `feeder/+/cmd/tare` only |
 | Client groups | `…/clientGroups` | `devices` (`attributes.role = "device"`) and `commands` (`attributes.role = "commands"`) |
 | Permission bindings | `…/permissionBindings` | No `$all` Publisher/Subscriber on `feeder/+/…` |
 | Custom topic | `Microsoft.EventGrid/topics` | MQTT **route destination** |
@@ -22,7 +22,6 @@ Contract topics are `feeder/{device_id}/…`. Device clients must be registered 
 | `devices` | Publisher | `feeder/${client.authenticationName}/telemetry`, `…/status`, `…/cmd/tare/result` |
 | `devices` | Subscriber | `feeder/${client.authenticationName}/cmd/#` |
 | `commands` | Publisher | `feeder/+/cmd/tare` |
-| `commands` | Subscriber | `feeder/+/cmd/tare/result` |
 
 A device cannot publish `cmd/tare` for another feeder: device publish templates are bound to that client's authentication name, and only the `commands` group can publish `feeder/+/cmd/tare`.
 

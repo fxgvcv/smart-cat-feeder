@@ -98,17 +98,6 @@ resource commandsPublishSpace 'Microsoft.EventGrid/namespaces/topicSpaces@2024-0
   }
 }
 
-resource commandsSubscribeSpace 'Microsoft.EventGrid/namespaces/topicSpaces@2024-06-01-preview' = {
-  parent: eventGridNamespace
-  name: 'commands-subscribe'
-  properties: {
-    description: 'Commands Function subscribe target for tare results (10 s timeout in the contract).'
-    topicTemplates: [
-      'feeder/+/cmd/tare/result'
-    ]
-  }
-}
-
 // Groups stay empty until MQTT clients are registered with matching attributes.role.
 resource devicesGroup 'Microsoft.EventGrid/namespaces/clientGroups@2024-06-01-preview' = {
   parent: eventGridNamespace
@@ -158,17 +147,6 @@ resource commandsPublish 'Microsoft.EventGrid/namespaces/permissionBindings@2024
     clientGroupName: commandsGroup.name
     permission: 'Publisher'
     topicSpaceName: commandsPublishSpace.name
-  }
-}
-
-resource commandsSubscribe 'Microsoft.EventGrid/namespaces/permissionBindings@2024-06-01-preview' = {
-  parent: eventGridNamespace
-  name: 'commands-subscribe-result'
-  properties: {
-    description: 'Commands Function subscribes to feeder/{device_id}/cmd/tare/result.'
-    clientGroupName: commandsGroup.name
-    permission: 'Subscriber'
-    topicSpaceName: commandsSubscribeSpace.name
   }
 }
 
