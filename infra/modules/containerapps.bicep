@@ -7,12 +7,8 @@ param namePrefix string
 @description('Common tags applied to all resources.')
 param tags object = {}
 
-@description('Log Analytics workspace customer ID (workspace GUID).')
-param logAnalyticsCustomerId string
-
-@description('Log Analytics shared key for environment diagnostics.')
-@secure()
-param logAnalyticsSharedKey string
+@description('Log Analytics workspace resource ID (for environment diagnostic settings).')
+param logAnalyticsWorkspaceId string
 
 @description('Application Insights connection string for the MCP container.')
 param appInsightsConnectionString string
@@ -44,12 +40,30 @@ resource containerAppsEnvironment 'Microsoft.App/managedEnvironments@2024-03-01'
   tags: tags
   properties: {
     appLogsConfiguration: {
-      destination: 'log-analytics'
-      logAnalyticsConfiguration: {
-        customerId: logAnalyticsCustomerId
-        sharedKey: logAnalyticsSharedKey
-      }
+      destination: 'azure-monitor'
     }
+  }
+}
+
+// Azure Monitor destination requires a diagnostic setting to route logs.
+// Official categories: ContainerAppConsoleLogs, ContainerAppSystemLogs.
+// https://learn.microsoft.com/azure/container-apps/log-options
+// https://learn.microsoft.com/azure/azure-monitor/reference/supported-logs/microsoft-app-managedenvironments-logs
+resource containerAppsDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  name: 'send-to-law'
+  scope: containerAppsEnvironment
+  properties: {
+    workspaceId: logAnalyticsWorkspaceId
+    logs: [
+      {
+        category: 'ContainerAppConsoleLogs'
+        enabled: true
+      }
+      {
+        category: 'ContainerAppSystemLogs'
+        enabled: true
+      }
+    ]
   }
 }
 

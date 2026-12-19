@@ -152,8 +152,7 @@ module containerapps 'modules/containerapps.bicep' = {
     location: location
     namePrefix: namePrefix
     tags: tags
-    logAnalyticsCustomerId: monitoring.outputs.logAnalyticsCustomerId
-    logAnalyticsSharedKey: monitoring.outputs.logAnalyticsPrimarySharedKey
+    logAnalyticsWorkspaceId: monitoring.outputs.logAnalyticsWorkspaceId
     appInsightsConnectionString: monitoring.outputs.appInsightsConnectionString
     mcpImage: mcpImage
     extraEnv: [
