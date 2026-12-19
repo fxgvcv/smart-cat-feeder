@@ -51,9 +51,44 @@ There is no `roles.bicep`. Role assignments live next to the resource that owns 
 ## Managed identity
 
 - Event Grid namespace → Event Grid Data Sender on the custom route topic
-- Ingestion Function → Event Hubs Data Receiver
-- Each Function App → Storage Blob Data Owner, Storage Queue Data Contributor, Storage Table Data Contributor on its storage account (`allowSharedKeyAccess: false`)
+- Ingestion Function → Event Hubs Data Receiver on `feeder-telemetry` (helper module; not inside `eventhubs.bicep`)
+- Each Function App → Storage Blob Data Owner and Storage Table Data Contributor on its storage account (`allowSharedKeyAccess: false`)
 - SQL access for Functions/MCP is **not** Azure RBAC. Connection strings use `Authentication=Active Directory Default`. After deploy, run [`db/migrations/002-entra-managed-identity-users.sql`](../db/migrations/002-entra-managed-identity-users.sql) (`CREATE USER … FROM EXTERNAL PROVIDER`).
+
+## Permissions matrix
+
+Azure RBAC assigned by this IaC. Storage role choices follow [Configure connections in Azure Functions](https://learn.microsoft.com/en-us/azure/azure-functions/manage-connections): **Storage Blob Data Owner** is the minimum for identity-based `AzureWebJobsStorage`; **Storage Table Data Contributor** is required so the host can persist diagnostic events when the app cannot start. **Storage Queue Data Contributor** is documented for blob triggers and Durable Functions, which this project does not use.
+
+| Identity | Role | Scope | Where created | Why |
+|---|---|---|---|---|
+| Event Grid namespace (system-assigned) | Event Grid Data Sender | Custom MQTT routing topic (`{prefix}-egt-mqtt`) | `modules/eventgrid.bicep` | Namespace routing writes CloudEvents to the custom topic. Event Hubs delivery today is the custom-topic event subscription, so the namespace MI does **not** get Event Hubs Data Sender. |
+| Ingestion Function (system-assigned) | Azure Event Hubs Data Receiver | Event hub `feeder-telemetry` | `modules/rbac-eventhubs-data-receiver.bicep` (from `main.bicep`) | Event Hubs trigger on ingestion. Scoped to the hub, not the whole namespace. Helper stays out of `eventhubs.bicep` to avoid a cycle with the Function identity. |
+| Ingestion Function (system-assigned) | Storage Blob Data Owner | Ingestion storage account | `modules/function-app.bicep` | Flex host `AzureWebJobsStorage` with managed identity; Event Hubs trigger checkpoints use blobs in that account. |
+| Ingestion Function (system-assigned) | Storage Table Data Contributor | Ingestion storage account | `modules/function-app.bicep` | Host diagnostic events in Table Storage when the app cannot start. |
+| Commands Function (system-assigned) | Storage Blob Data Owner | Commands storage account | `modules/function-app.bicep` | Flex host `AzureWebJobsStorage` with managed identity. HTTP trigger needs no extra storage role. |
+| Commands Function (system-assigned) | Storage Table Data Contributor | Commands storage account | `modules/function-app.bicep` | Host diagnostic events in Table Storage when the app cannot start. |
+| MCP Container App (system-assigned) | *(none in this IaC)* | — | — | System-assigned identity is created for SQL Entra auth. No Azure RBAC role is assigned: SQL uses database roles, and App Insights uses a connection string. |
+| SQL Server (system-assigned) | *(no Azure RBAC in this IaC)* | — | Identity enabled in `modules/sql.bicep` | The server identity must resolve Entra principals for `CREATE USER … FROM EXTERNAL PROVIDER`. Grant **Directory Readers** (or equivalent Graph permission) after deploy; that grant is not in Bicep. |
+
+### SQL data access
+
+Database roles granted by [`db/migrations/002-entra-managed-identity-users.sql`](../db/migrations/002-entra-managed-identity-users.sql) after `CREATE USER … FROM EXTERNAL PROVIDER`. MCP is read-only.
+
+| Identity | Database roles | Why |
+|---|---|---|
+| Ingestion Function | `db_datareader`, `db_datawriter` | Ingestion writes interpreted telemetry and reads current state. |
+| Commands Function | `db_datareader`, `db_datawriter` | Commands may persist tare request state. |
+| MCP Container App | `db_datareader` only | MCP queries are read-only; tare goes through the Commands Function HTTP API. |
+
+### MQTT authorization
+
+Event Grid MQTT access control is not Azure RBAC. Bindings use client groups, topic spaces, and Publisher/Subscriber permissions. See [`modules/eventgrid.README.md`](modules/eventgrid.README.md).
+
+| Client group | Permission | Topic space | Topic templates |
+|---|---|---|---|
+| `devices` (`attributes.role = "device"`) | Publisher | `device-uplink` | `feeder/${client.authenticationName}/telemetry`, `…/status`, `…/cmd/tare/result` |
+| `devices` | Subscriber | `device-downlink` | `feeder/${client.authenticationName}/cmd/#` |
+| `commands` (`attributes.role = "commands"`) | Publisher | `commands-publish` | `feeder/+/cmd/tare` |
 
 ## Pending: MQTT certificates
 

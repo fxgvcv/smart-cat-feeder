@@ -174,6 +174,7 @@ module ingestionEventHubsReceiver 'modules/rbac-eventhubs-data-receiver.bicep' =
   name: 'rbac-ingestion-eh-receiver'
   params: {
     eventHubNamespaceName: eventhubs.outputs.namespaceName
+    eventHubName: eventhubs.outputs.eventHubName
     principalId: ingestion.outputs.principalId
     roleAssignmentName: guid(resourceGroup().id, 'ingestion', 'eh-receiver')
   }

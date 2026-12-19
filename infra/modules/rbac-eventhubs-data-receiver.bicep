@@ -1,5 +1,13 @@
+// Keep this assignment in a helper called from main.bicep.
+// Do not move it into eventhubs.bicep: ingestion depends on Event Hubs outputs, and this
+// role depends on the Function App system-assigned identity. Putting both in one module
+// would create a circular dependency (Event Hubs <-> ingestion Function).
+
 @description('Event Hubs namespace name (same resource group).')
 param eventHubNamespaceName string
+
+@description('Event hub name that receives MQTT-routed telemetry (feeder-telemetry).')
+param eventHubName string
 
 @description('Object ID of the principal receiving Event Hubs data.')
 param principalId string
@@ -14,9 +22,14 @@ resource eventHubNamespace 'Microsoft.EventHub/namespaces@2024-01-01' existing =
   name: eventHubNamespaceName
 }
 
+resource eventHub 'Microsoft.EventHub/namespaces/eventhubs@2024-01-01' existing = {
+  parent: eventHubNamespace
+  name: eventHubName
+}
+
 resource assignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: roleAssignmentName
-  scope: eventHubNamespace
+  scope: eventHub
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleDefinitionId)
     principalId: principalId

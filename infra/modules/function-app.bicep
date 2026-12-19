@@ -41,9 +41,13 @@ param functionAppRuntime string = 'dotnet-isolated'
 @description('Functions runtime version for Flex Consumption.')
 param functionAppRuntimeVersion string = '8.0'
 
-// Storage Blob Data Owner / Queue Data Contributor / Table Data Contributor
+// Official Functions identity docs (manage-connections):
+// - Storage Blob Data Owner: minimum for AzureWebJobsStorage; also required so
+//   Event Hubs triggers can checkpoint blobs in the host storage account.
+// - Storage Table Data Contributor: diagnostic events persisted when the app cannot start.
+// Storage Queue Data Contributor is not required for HTTP or Event Hubs triggers
+// (that role is for blob triggers and Durable Functions).
 var storageBlobDataOwnerRoleId = 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b'
-var storageQueueDataContributorRoleId = '974c5e8b-45b9-4653-ba55-5f855dd0fb88'
 var storageTableDataContributorRoleId = '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3'
 
 var functionAppName = '${namePrefix}-func-${role}'
@@ -155,16 +159,6 @@ resource storageBlobOwner 'Microsoft.Authorization/roleAssignments@2022-04-01' =
   scope: storageAccount
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataOwnerRoleId)
-    principalId: functionApp.identity.principalId
-    principalType: 'ServicePrincipal'
-  }
-}
-
-resource storageQueueContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(storageAccount.id, functionApp.id, storageQueueDataContributorRoleId)
-  scope: storageAccount
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageQueueDataContributorRoleId)
     principalId: functionApp.identity.principalId
     principalType: 'ServicePrincipal'
   }

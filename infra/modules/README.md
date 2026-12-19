@@ -10,7 +10,7 @@ Bicep modules — one file per Azure concern. Orchestrated by [`../main.bicep`](
 | sql | `sql.bicep` | Azure SQL server (Entra-only, system-assigned MI) + serverless GP database (free-limit friendly) |
 | containerapps | `containerapps.bicep` | Container Apps environment + MCP app (placeholder image) |
 | monitoring | `monitoring.bicep` | Log Analytics workspace + Application Insights |
-| rbac (helper) | `rbac-eventhubs-data-receiver.bicep` | Assigns Event Hubs Data Receiver to a principal (used by `main.bicep` for ingestion). Needed because the Event Hubs namespace name is a module output. |
+| rbac (helper) | `rbac-eventhubs-data-receiver.bicep` | Assigns Event Hubs Data Receiver on the `feeder-telemetry` hub. Called from `main.bicep` so ingestion outputs and the Function identity do not cycle with `eventhubs.bicep`. |
 
 There is no `roles.bicep`. Storage role assignments for each Function identity live in `function-app.bicep`. Event Grid Data Sender on the route topic lives in `eventgrid.bicep`.
 
