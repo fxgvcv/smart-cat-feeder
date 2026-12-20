@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --ignore-exit-code 8</TestingPlatformCommandLineArguments>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Feeder.Domain\Feeder.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Feeder.Application\Feeder.Application.csproj" />
+    <ProjectReference Include="..\..\src\Feeder.Infrastructure\Feeder.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Feeder.Functions.Ingestion\Feeder.Functions.Ingestion.csproj" />
+    <ProjectReference Include="..\..\src\Feeder.Functions.Commands\Feeder.Functions.Commands.csproj" />
+    <ProjectReference Include="..\..\src\Feeder.Mcp\Feeder.Mcp.csproj" />
+  </ItemGroup>
+</Project>
