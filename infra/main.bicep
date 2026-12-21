@@ -101,20 +101,16 @@ module ingestion 'modules/function-app.bicep' = {
     logAnalyticsWorkspaceId: monitoring.outputs.logAnalyticsWorkspaceId
     additionalAppSettings: [
       {
-        name: 'EventHubs__FullyQualifiedNamespace'
+        name: 'EventHubConnection__fullyQualifiedNamespace'
         value: eventhubs.outputs.fullyQualifiedNamespace
       }
       {
-        name: 'EventHubs__HubName'
-        value: eventhubs.outputs.eventHubName
+        name: 'EventHubConnection__credential'
+        value: 'managedidentity'
       }
       {
-        name: 'EventHubs__ConsumerGroup'
-        value: eventhubs.outputs.ingestionConsumerGroupName
-      }
-      {
-        name: 'Sql__ConnectionString'
-        value: sql.outputs.adoNetConnectionString
+        name: 'ConnectionStrings__FeederSql'
+        value: 'Server=tcp:${sql.outputs.fullyQualifiedDomainName},1433;Initial Catalog=${sql.outputs.databaseName};Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;Authentication=Active Directory Managed Identity;'
       }
     ]
   }

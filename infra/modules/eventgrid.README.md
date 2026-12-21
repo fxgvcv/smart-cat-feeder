@@ -35,6 +35,7 @@ Supported path in this module (single deployment):
 2. Namespace routing sends MQTT messages to a **custom Event Grid topic** (`routeTopicResourceId`).
 3. An event subscription on that topic **pushes** CloudEvents to the Event Hub.
 4. The namespace MI is granted **Event Grid Data Sender** on the custom topic so routing can write to that topic.
+5. The Event Hubs subscription sets a dynamic `PartitionKey` delivery attribute from the CloudEvent `subject` (the MQTT topic). Docs: [delivery properties](https://learn.microsoft.com/azure/event-grid/delivery-properties), [custom topic event subscriptions](https://learn.microsoft.com/azure/templates/microsoft.eventgrid/topics/eventsubscriptions).
 
 ### Least privilege: Event Hubs Data Sender
 
