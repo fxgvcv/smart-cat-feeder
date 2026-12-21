@@ -4,6 +4,8 @@ namespace Feeder.Simulator.Device;
 
 /// <summary>
 /// Turns scenario true weight into a measured sample: optional ±0.3 g noise, ±5 g while unstable.
+/// Noise is a deterministic function of scenario second (not <see cref="Random"/>) so demos stay
+/// reproducible and Sonar S2245 does not apply.
 /// </summary>
 public sealed class SensorModel
 {
@@ -11,12 +13,10 @@ public sealed class SensorModel
     public const decimal UnstableAmplitudeGrams = 5.0m;
 
     private readonly bool _noise;
-    private readonly Random _random;
 
-    public SensorModel(bool noise, int? seed = null)
+    public SensorModel(bool noise)
     {
         _noise = noise;
-        _random = seed is null ? new Random() : new Random(seed.Value);
     }
 
     public MeasuredWeight Measure(WeightSegment segment, int scenarioSecond)
@@ -26,7 +26,6 @@ public sealed class SensorModel
         var weight = segment.TrueWeightAt(scenarioSecond);
         if (segment.Unstable)
         {
-            // Deterministic oscillation so tests can assert stability without a fixed seed.
             var sign = (scenarioSecond % 2 == 0) ? 1m : -1m;
             weight += sign * UnstableAmplitudeGrams;
             return new MeasuredWeight(RoundOneDecimal(weight), FromUnstablePeriod: true);
@@ -34,8 +33,9 @@ public sealed class SensorModel
 
         if (_noise)
         {
-            var delta = ((decimal)_random.NextDouble() * 2m - 1m) * NoiseAmplitudeGrams;
-            weight += delta;
+            // Deterministic ±NoiseAmplitudeGrams oscillation keyed by scenario second.
+            var sign = (scenarioSecond % 2 == 0) ? 1m : -1m;
+            weight += sign * NoiseAmplitudeGrams;
         }
 
         return new MeasuredWeight(RoundOneDecimal(weight), FromUnstablePeriod: false);
