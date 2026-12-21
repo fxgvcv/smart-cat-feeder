@@ -1,5 +1,5 @@
 # Feeder.Domain.Tests
 
-Tests for domain rules (meal, refill, offline), without mocks.
+Tests for domain rules (meal, refill), without mocks.
 
-No tests yet.
+Uses xUnit v3 and `Assert` only.

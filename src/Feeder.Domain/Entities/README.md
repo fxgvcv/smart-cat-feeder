@@ -1,10 +1,3 @@
 # Entities/
 
-Domain entities. Planned:
-
-- `Reading` — weight reading
-- `Meal` — detected meal
-- `Refill` — detected refill
-- `Device` — device and online/offline state
-
-No classes yet.
+- `WeightReading` — telemetry reading: `DeviceId`, UTC `Timestamp`, `WeightGrams`, `IsStable`, `Sequence`
