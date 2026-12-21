@@ -75,6 +75,7 @@ public sealed class MealDetectorTests
             Stable(secondNibbleAt.AddSeconds(Thresholds.WindowSeconds), 294.0m, sequence: 4));
 
         var meal = Assert.IsType<FeedingEvent.Meal>(Assert.Single(closeEvents));
+        Assert.Equal(ClockDay.AddMinutes(1), meal.StartedAt);
         Assert.Equal(6.0m, meal.ConsumedGrams);
     }
 
