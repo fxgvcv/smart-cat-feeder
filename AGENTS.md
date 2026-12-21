@@ -24,7 +24,7 @@ Solo portfolio project: a smart scale (HX711 + ESP32) publishes weight via MQTT 
 
 1. **Contract:** `contracts/` is the source of truth. Any change follows the versioning rules in `contracts/README.md` (optional field/new topic = v1; breaking change = v2 with `"v": 2`).
 2. **Clean Architecture:** business rules in `Feeder.Domain`; use cases and ports in `Feeder.Application`; technology in `Feeder.Infrastructure`; entries only call use cases (Infrastructure only for DI registration).
-3. **Secrets:** never in the repository (`secrets.h`, certificates, connection strings, `.env`, `local.settings.json`).
+3. **Secrets:** never in the repository (`secrets.h`, certificates, connection strings, `.env`, `local.settings.json`). No passwords are exposed in the repository.
 4. **Language:** code names, commits, and documentation in English.
 5. **This phase:** structure and contracts only — no application code, workflow YAML, or Azure resources until a task asks for them.
 

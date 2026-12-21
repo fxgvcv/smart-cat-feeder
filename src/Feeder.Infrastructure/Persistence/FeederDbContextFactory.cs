@@ -10,9 +10,14 @@ public sealed class FeederDbContextFactory : IDesignTimeDbContextFactory<FeederD
 {
     public FeederDbContext CreateDbContext(string[] args)
     {
-        var connectionString =
-            Environment.GetEnvironmentVariable("FEEDER_SQL_CONNECTION_STRING")
-            ?? "Server=localhost,1433;Database=feeder;User Id=sa;Password=Your_password123;TrustServerCertificate=True";
+        var connectionString = Environment.GetEnvironmentVariable("FEEDER_SQL_CONNECTION_STRING");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "FEEDER_SQL_CONNECTION_STRING is not set. Set it before running design-time EF tools, " +
+                "for example: export FEEDER_SQL_CONNECTION_STRING=\"Server=localhost;Database=feeder;Integrated Security=false\". " +
+                "dotnet ef migrations add does not open a connection.");
+        }
 
         var options = new DbContextOptionsBuilder<FeederDbContext>()
             .UseSqlServer(connectionString)
