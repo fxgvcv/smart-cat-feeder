@@ -1,0 +1,12 @@
+---
+description: Never weaken tests to make them pass
+alwaysApply: true
+---
+
+# Test integrity
+
+Never change test data, expected values, scenarios, configuration thresholds or assertions to make a
+failing test or an end-to-end result pass. If a test or result does not match what the task asked for,
+stop and report it under "What to review" as a possible bug, with the actual vs expected values.
+Changing a test is only allowed when the task explicitly changes the behavior it checks, and the PR
+must say so. Deleting an assertion counts as changing the test.
