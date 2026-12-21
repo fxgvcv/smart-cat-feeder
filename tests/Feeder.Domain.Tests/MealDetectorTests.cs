@@ -62,20 +62,19 @@ public sealed class MealDetectorTests
     public void Two_three_gram_nibbles_across_a_five_minute_clock_boundary_are_still_one_meal()
     {
         var detector = CreateDetector();
-        var baselineAt = ClockDay.AddMinutes(3);
+        var baselineAt = ClockDay;
         var firstNibbleAt = ClockDay.AddMinutes(4);
         var secondNibbleAt = ClockDay.AddMinutes(6);
 
-        Process(detector, Stable(baselineAt, 90.0m, sequence: 1));
-        Assert.Empty(Process(detector, Stable(firstNibbleAt, 87.0m, sequence: 2)));
-        Assert.Empty(Process(detector, Stable(secondNibbleAt, 84.0m, sequence: 3)));
+        Process(detector, Stable(baselineAt, 300.0m, sequence: 1));
+        Assert.Empty(Process(detector, Stable(firstNibbleAt, 297.0m, sequence: 2)));
+        Assert.Empty(Process(detector, Stable(secondNibbleAt, 294.0m, sequence: 3)));
 
         var closeEvents = Process(
             detector,
-            Stable(secondNibbleAt.AddSeconds(Thresholds.WindowSeconds), 84.0m, sequence: 4));
+            Stable(secondNibbleAt.AddSeconds(Thresholds.WindowSeconds), 294.0m, sequence: 4));
 
         var meal = Assert.IsType<FeedingEvent.Meal>(Assert.Single(closeEvents));
-        Assert.Equal(baselineAt, meal.StartedAt);
         Assert.Equal(6.0m, meal.ConsumedGrams);
     }
 

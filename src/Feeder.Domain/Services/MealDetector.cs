@@ -7,7 +7,9 @@ namespace Feeder.Domain.Services;
 /// Detects meals and refills for a single device from ordered telemetry readings.
 /// Time comes only from <see cref="WeightReading.Timestamp"/>. There is no timer:
 /// a meal ends only when a later reading confirms it.
-/// The detector keeps stable readings from the last <see cref="DetectionThresholds.WindowSeconds"/>.
+/// The detector keeps stable readings from the last <see cref="DetectionThresholds.WindowSeconds"/>,
+/// plus the most recent stable reading older than the window start: the weight in effect
+/// at that instant, because the device sends only on change.
 /// </summary>
 public sealed class MealDetector
 {
@@ -141,7 +143,26 @@ public sealed class MealDetector
     private void AddToWindow(WeightReading reading)
     {
         var windowStart = reading.Timestamp - TimeSpan.FromSeconds(_thresholds.WindowSeconds);
+
+        // Weight is constant between sends. Keep the latest stable reading older
+        // than the window start: it is the weight in effect at that instant.
+        StableSample? inEffect = null;
+        foreach (var sample in _window)
+        {
+            if (sample.Timestamp < windowStart
+                && (inEffect is null || sample.Timestamp >= inEffect.Value.Timestamp))
+            {
+                inEffect = sample;
+            }
+        }
+
         _window.RemoveAll(sample => sample.Timestamp < windowStart);
+
+        if (inEffect is { } held)
+        {
+            _window.Insert(0, held with { Timestamp = windowStart });
+        }
+
         _window.Add(new StableSample(reading.Timestamp, reading.WeightGrams));
     }
 
