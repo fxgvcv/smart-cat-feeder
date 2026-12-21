@@ -1,0 +1,198 @@
+name: Cloud CI
+
+on:
+  pull_request:
+    branches: [trunk/cloud, main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "infra/**"
+      - "Directory.*.props"
+      - "global.json"
+      - "*.sln"
+      - ".github/workflows/cloud-ci.yml"
+  push:
+    branches: [trunk/cloud, main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "infra/**"
+      - "Directory.*.props"
+      - "global.json"
+      - "*.sln"
+      - ".github/workflows/cloud-ci.yml"
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore
+
+      - name: Test with coverage
+        run: >
+          dotnet test --no-build
+          --results-directory-layout per-module
+          --coverage
+          --coverage-output-format xml
+          --coverage-output coverage.xml
+
+  sonar:
+    name: SonarQube Cloud
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Install SonarScanner for .NET
+        run: |
+          dotnet tool install --global dotnet-sonarscanner --version 12.2.0
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - name: Begin SonarQube analysis
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SONAR_TOKEN}" ] || [ -z "${SONAR_ORGANIZATION}" ] || [ -z "${SONAR_PROJECT_KEY}" ]; then
+            echo "SONAR_TOKEN, SONAR_ORGANIZATION, and SONAR_PROJECT_KEY must be configured."
+            exit 1
+          fi
+          dotnet sonarscanner begin \
+            /o:"${SONAR_ORGANIZATION}" \
+            /k:"${SONAR_PROJECT_KEY}" \
+            /d:sonar.token="${SONAR_TOKEN}" \
+            /d:sonar.host.url="https://sonarcloud.io" \
+            /d:sonar.cs.vscoveragexml.reportsPaths="TestResults/Feeder.Domain.Tests/net10.0_x64/coverage.xml,TestResults/Feeder.Application.Tests/net10.0_x64/coverage.xml,TestResults/Feeder.Infrastructure.IntegrationTests/net10.0_x64/coverage.xml,TestResults/Feeder.Architecture.Tests/net10.0_x64/coverage.xml" \
+            /d:sonar.qualitygate.wait=true
+
+      - name: Build
+        run: dotnet build --no-restore --disable-build-servers
+
+      - name: Test with coverage
+        run: >
+          dotnet test --no-build
+          --results-directory-layout per-module
+          --coverage
+          --coverage-output-format xml
+          --coverage-output coverage.xml
+
+      - name: End SonarQube analysis
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SONAR_TOKEN}" ]; then
+            echo "SONAR_TOKEN must be configured."
+            exit 1
+          fi
+          dotnet sonarscanner end /d:sonar.token="${SONAR_TOKEN}"
+
+  snyk-open-source:
+    name: Snyk Open Source
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Setup Snyk
+        uses: snyk/actions/setup@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
+        with:
+          snyk-version: v1.1310.0
+
+      - name: Snyk test
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SNYK_TOKEN}" ]; then
+            echo "SNYK_TOKEN must be configured."
+            exit 1
+          fi
+          snyk test --file=SmartCatFeeder.sln --severity-threshold=high
+
+  snyk-iac:
+    name: Snyk IaC
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Snyk
+        uses: snyk/actions/setup@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
+        with:
+          snyk-version: v1.1310.0
+
+      # Snyk IaC scans ARM JSON, not .bicep. Compile every Bicep file so module
+      # resources are top-level ARM templates rather than nested deployments.
+      # https://docs.snyk.io/developer-tools/snyk-cli/snyk-cli/scan-and-maintain-projects-using-the-cli/snyk-cli-for-iac/test-your-iac-files/arm-files
+      - name: Compile Bicep to ARM JSON
+        run: |
+          set -euo pipefail
+          if ! command -v az >/dev/null 2>&1; then
+            echo "Azure CLI is required to compile Bicep with az bicep build."
+            exit 1
+          fi
+          az bicep install
+          out="${RUNNER_TEMP}/snyk-arm"
+          mkdir -p "${out}"
+          while IFS= read -r -d '' file; do
+            rel="${file#infra/}"
+            dest="${out}/${rel%.bicep}.json"
+            mkdir -p "$(dirname "${dest}")"
+            az bicep build --file "${file}" --outfile "${dest}"
+          done < <(find infra -name '*.bicep' -print0)
+          if [ -z "$(find "${out}" -name '*.json' -print -quit)" ]; then
+            echo "No ARM JSON files were produced from infra/."
+            exit 1
+          fi
+
+      - name: Snyk IaC test
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SNYK_TOKEN}" ]; then
+            echo "SNYK_TOKEN must be configured."
+            exit 1
+          fi
+          snyk iac test "${RUNNER_TEMP}/snyk-arm" --severity-threshold=high
