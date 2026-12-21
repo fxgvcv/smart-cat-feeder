@@ -1,10 +1,27 @@
 # .github/workflows/
 
-GitHub Actions CI/CD (not created yet).
+GitHub Actions for the Smart Cat Feeder monorepo.
 
-## What will come here
+## Cloud CI
 
-- CI on every PR: unit tests, MQTT contract validation, SonarQube, and Snyk
-- Per-folder deploy using `paths` filters (firmware, backend, infra, etc.)
+[`cloud-ci.yml`](cloud-ci.yml) runs on pull requests and pushes that touch cloud paths, targeting `trunk/cloud` and `main`.
 
-Do not add workflow YAML files in this phase — documentation only.
+Jobs:
+
+- **Build and test** — restore, build, and `dotnet test` with per-project coverage XML
+- **SonarQube Cloud** — SonarScanner for .NET with coverage import and quality-gate wait
+- **Snyk Open Source** — `snyk test` on the solution NuGet graph, high severity and above
+- **Snyk IaC** — compile `infra/` Bicep to ARM JSON, then `snyk iac test`, high severity and above
+
+Required configuration (never commit values):
+
+| Name | Kind | Used by |
+|---|---|---|
+| `SONAR_TOKEN` | secret | SonarQube Cloud |
+| `SONAR_ORGANIZATION` | repository variable | SonarQube Cloud |
+| `SONAR_PROJECT_KEY` | repository variable | SonarQube Cloud |
+| `SNYK_TOKEN` | secret | Snyk Open Source and Snyk IaC |
+
+The SonarQube Cloud project's main branch is `trunk/cloud`.
+
+Firmware CI, deploy, AsyncAPI validation, branch protection, and `snyk monitor` are out of scope for this workflow.
