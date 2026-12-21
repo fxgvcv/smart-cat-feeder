@@ -46,6 +46,8 @@ Source of truth for messages between the device (ESP32 or simulator) and the clo
 
 Schema: [`schemas/telemetry.schema.json`](schemas/telemetry.schema.json) · Example: [`examples/telemetry.json`](examples/telemetry.json)
 
+How the cloud interprets telemetry: [`Detection rules`](../src/Feeder.Domain/README.md#detection-rules).
+
 ### `status`
 
 | Field | Type | Required | Description |

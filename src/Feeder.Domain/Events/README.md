@@ -1,9 +1,9 @@
 # Events/
 
-Domain events. Planned:
+- `FeedingEvent` — abstract record
+  - `FeedingEvent.Meal` — `StartedAt`, `EndedAt`, `ConsumedGrams`
+  - `FeedingEvent.Refill` — `At`, `AddedGrams`
 
-- `MealDetected`
-- `RefillDetected`
+Planned later:
+
 - `DeviceWentOffline`
-
-No classes yet.
