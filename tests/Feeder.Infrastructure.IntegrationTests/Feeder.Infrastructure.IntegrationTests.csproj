@@ -3,10 +3,10 @@
     <IsPackable>false</IsPackable>
     <OutputType>Exe</OutputType>
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
-    <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --ignore-exit-code 8</TestingPlatformCommandLineArguments>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="Testcontainers.MsSql" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
   <ItemGroup>
@@ -14,5 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Feeder.Infrastructure\Feeder.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Feeder.Application\Feeder.Application.csproj" />
+    <ProjectReference Include="..\..\src\Feeder.Domain\Feeder.Domain.csproj" />
   </ItemGroup>
 </Project>
