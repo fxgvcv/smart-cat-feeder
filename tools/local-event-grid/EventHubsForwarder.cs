@@ -10,30 +10,27 @@ namespace LocalEventGrid;
 /// Sends CloudEvent envelopes to the Event Hubs emulator (or any Event Hub).
 /// Partition key is the MQTT topic, matching the cloud subscription.
 /// </summary>
-internal sealed class EventHubsForwarder : IAsyncDisposable
+internal sealed class EventHubsForwarder : IMqttEventForwarder, IAsyncDisposable
 {
-    private readonly EventHubProducerClient _producer;
+    private readonly IEventHubSend _sender;
     private readonly ILogger<EventHubsForwarder> _logger;
+    private readonly Func<int, TimeSpan> _retryDelay;
 
     public EventHubsForwarder(IConfiguration configuration, ILogger<EventHubsForwarder> logger)
+        : this(CreateSender(configuration), logger, DefaultRetryDelay)
     {
-        ArgumentNullException.ThrowIfNull(configuration);
+    }
+
+    internal EventHubsForwarder(
+        IEventHubSend sender,
+        ILogger<EventHubsForwarder> logger,
+        Func<int, TimeSpan>? retryDelay = null)
+    {
+        ArgumentNullException.ThrowIfNull(sender);
         ArgumentNullException.ThrowIfNull(logger);
-
-        var connectionString = configuration["EVENTHUB_CONNECTION_STRING"]
-            ?? configuration["EventHubs:ConnectionString"];
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException(
-                "EVENTHUB_CONNECTION_STRING is required. Use the Event Hubs emulator connection string for local runs.");
-        }
-
-        var eventHubName = configuration["EVENTHUB_NAME"]
-            ?? configuration["EventHubs:EventHubName"]
-            ?? "feeder-telemetry";
-
-        _producer = new EventHubProducerClient(connectionString, eventHubName);
+        _sender = sender;
         _logger = logger;
+        _retryDelay = retryDelay ?? DefaultRetryDelay;
     }
 
     public async Task SendAsync(string cloudEventJson, string partitionKey, CancellationToken cancellationToken)
@@ -53,7 +50,7 @@ internal sealed class EventHubsForwarder : IAsyncDisposable
         {
             try
             {
-                await _producer.SendAsync([eventData], options, cancellationToken).ConfigureAwait(false);
+                await _sender.SendAsync([eventData], options, cancellationToken).ConfigureAwait(false);
                 _logger.LogInformation(
                     "Forwarded MQTT topic {Topic} to Event Hubs with partition key {PartitionKey}.",
                     partitionKey,
@@ -68,11 +65,32 @@ internal sealed class EventHubsForwarder : IAsyncDisposable
                     partitionKey,
                     attempt,
                     maxAttempts);
-                await Task.Delay(TimeSpan.FromSeconds(Math.Min(attempt, 5)), cancellationToken)
-                    .ConfigureAwait(false);
+                await Task.Delay(_retryDelay(attempt), cancellationToken).ConfigureAwait(false);
             }
         }
     }
 
-    public ValueTask DisposeAsync() => _producer.DisposeAsync();
+    public ValueTask DisposeAsync() => _sender.DisposeAsync();
+
+    private static IEventHubSend CreateSender(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var connectionString = configuration["EVENTHUB_CONNECTION_STRING"]
+            ?? configuration["EventHubs:ConnectionString"];
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "EVENTHUB_CONNECTION_STRING is required. Use the Event Hubs emulator connection string for local runs.");
+        }
+
+        var eventHubName = configuration["EVENTHUB_NAME"]
+            ?? configuration["EventHubs:EventHubName"]
+            ?? "feeder-telemetry";
+
+        return new EventHubProducerSend(connectionString, eventHubName);
+    }
+
+    private static TimeSpan DefaultRetryDelay(int attempt) =>
+        TimeSpan.FromSeconds(Math.Min(attempt, 5));
 }

@@ -55,4 +55,39 @@ public sealed class CloudEventEnvelopeTests
         Assert.False(root.TryGetProperty("data", out _));
         Assert.Equal(Convert.ToBase64String(payload), root.GetProperty("data_base64").GetString());
     }
+
+    [Fact]
+    public void Empty_payload_goes_in_data_base64()
+    {
+        var json = CloudEventEnvelope.Create(
+            "feeder/feeder-01/status",
+            ReadOnlySpan<byte>.Empty,
+            EnvelopeTime,
+            EnvelopeId);
+
+        using var document = JsonDocument.Parse(json);
+        Assert.Equal(string.Empty, document.RootElement.GetProperty("data_base64").GetString());
+    }
+
+    [Fact]
+    public void Json_array_payload_goes_in_data_base64()
+    {
+        var payload = Encoding.UTF8.GetBytes("[1,2]");
+        var json = CloudEventEnvelope.Create(
+            "feeder/feeder-01/telemetry",
+            payload,
+            EnvelopeTime,
+            EnvelopeId);
+
+        using var document = JsonDocument.Parse(json);
+        Assert.False(document.RootElement.TryGetProperty("data", out _));
+        Assert.Equal(Convert.ToBase64String(payload), document.RootElement.GetProperty("data_base64").GetString());
+    }
+
+    [Fact]
+    public void Empty_subject_is_rejected()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            CloudEventEnvelope.Create(string.Empty, "x"u8, EnvelopeTime, EnvelopeId));
+    }
 }

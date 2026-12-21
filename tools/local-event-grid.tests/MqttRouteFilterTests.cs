@@ -17,7 +17,9 @@ public sealed class MqttRouteFilterTests
     [InlineData("feeder/feeder-01/cmd/tare")]
     [InlineData("feeder/feeder-01/other")]
     [InlineData("other/feeder-01/telemetry")]
-    public void Other_topics_are_not_forwarded(string topic)
+    [InlineData(null)]
+    [InlineData("")]
+    public void Other_topics_are_not_forwarded(string? topic)
     {
         Assert.False(MqttRouteFilter.ShouldForward(topic));
     }

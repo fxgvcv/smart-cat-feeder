@@ -12,13 +12,13 @@ namespace LocalEventGrid;
 /// </summary>
 internal sealed class MqttBrokerService : BackgroundService
 {
-    private readonly EventHubsForwarder _forwarder;
+    private readonly IMqttEventForwarder _forwarder;
     private readonly IConfiguration _configuration;
     private readonly ILogger<MqttBrokerService> _logger;
     private readonly IHostApplicationLifetime _lifetime;
 
     public MqttBrokerService(
-        EventHubsForwarder forwarder,
+        IMqttEventForwarder forwarder,
         IConfiguration configuration,
         ILogger<MqttBrokerService> logger,
         IHostApplicationLifetime lifetime)
@@ -94,7 +94,7 @@ internal sealed class MqttBrokerService : BackgroundService
         }
     }
 
-    private static byte[] CopyPayload(ReadOnlySequence<byte> payload)
+    internal static byte[] CopyPayload(ReadOnlySequence<byte> payload)
     {
         if (payload.IsEmpty)
         {
