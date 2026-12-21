@@ -6,9 +6,17 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using MQTTnet;
+using MQTTnet.Protocol;
 
 namespace LocalEventGrid.Tests;
 
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class MqttBrokerCollection
+{
+    public const string Name = "mqtt-broker";
+}
+
+[Collection(MqttBrokerCollection.Name)]
 public sealed class MqttBrokerServiceTests
 {
     [Fact]
@@ -17,7 +25,8 @@ public sealed class MqttBrokerServiceTests
         await using var harness = await BrokerHarness.StartAsync();
         const string payload = """{"ts":1765890000123,"weight_g":312.4,"stable":true,"seq":1024}""";
 
-        await harness.PublishAsync("feeder-01", "feeder/feeder-01/telemetry", payload);
+        var published = await harness.PublishAsync("feeder-01", "feeder/feeder-01/telemetry", payload);
+        Assert.True(published.IsSuccess);
 
         var forwarded = await harness.Forwarder.WaitForAsync(1);
         Assert.Equal("feeder/feeder-01/telemetry", forwarded[0].PartitionKey);
@@ -33,8 +42,9 @@ public sealed class MqttBrokerServiceTests
     {
         await using var harness = await BrokerHarness.StartAsync();
 
-        await harness.PublishAsync("feeder-01", "feeder/feeder-01/status", """{"online":true}""");
-        await harness.PublishAsync("feeder-01", "feeder/feeder-01/cmd/tare/result", """{"ok":true}""");
+        Assert.True((await harness.PublishAsync("feeder-01", "feeder/feeder-01/status", """{"online":true}""")).IsSuccess);
+        await harness.Forwarder.WaitForAsync(1);
+        Assert.True((await harness.PublishAsync("feeder-01", "feeder/feeder-01/cmd/tare/result", """{"ok":true}""")).IsSuccess);
 
         var forwarded = await harness.Forwarder.WaitForAsync(2);
         Assert.Contains(forwarded, item => item.PartitionKey == "feeder/feeder-01/status");
@@ -46,9 +56,11 @@ public sealed class MqttBrokerServiceTests
     {
         await using var harness = await BrokerHarness.StartAsync();
 
-        await harness.PublishAsync("feeder-01", "feeder/feeder-02/telemetry", """{"ts":1}""");
+        var result = await harness.PublishAsync("feeder-01", "feeder/feeder-02/telemetry", """{"ts":1}""");
         await Task.Delay(300, TestContext.Current.CancellationToken);
 
+        Assert.False(result.IsSuccess);
+        Assert.Equal(MqttClientPublishReasonCode.NotAuthorized, result.ReasonCode);
         Assert.Empty(harness.Forwarder.Snapshot());
     }
 
@@ -57,7 +69,7 @@ public sealed class MqttBrokerServiceTests
     {
         await using var harness = await BrokerHarness.StartAsync();
 
-        await harness.PublishAsync("feeder-01", "feeder/feeder-01/cmd/tare", """{"request_id":"1"}""");
+        Assert.True((await harness.PublishAsync("feeder-01", "feeder/feeder-01/cmd/tare", """{"request_id":"1"}""")).IsSuccess);
         await Task.Delay(300, TestContext.Current.CancellationToken);
 
         Assert.Empty(harness.Forwarder.Snapshot());
@@ -68,7 +80,7 @@ public sealed class MqttBrokerServiceTests
     {
         await using var harness = await BrokerHarness.StartAsync();
 
-        await harness.PublishAsync("feeder-01", "feeder/feeder-01/telemetry", payload: null);
+        Assert.True((await harness.PublishAsync("feeder-01", "feeder/feeder-01/telemetry", payload: null)).IsSuccess);
 
         var forwarded = await harness.Forwarder.WaitForAsync(1);
         using var document = JsonDocument.Parse(forwarded[0].CloudEventJson);
@@ -83,8 +95,12 @@ public sealed class MqttBrokerServiceTests
         await harness.PublishAsync("feeder-01", "feeder/feeder-01/telemetry", """{"ts":1}""");
         await Task.Delay(300, TestContext.Current.CancellationToken);
 
-        await harness.PublishAsync("feeder-01", "feeder/feeder-01/status", """{"online":true}""");
+        var secondPublish = await Record.ExceptionAsync(() =>
+            harness.PublishAsync("feeder-01", "feeder/feeder-01/status", """{"online":true}"""));
         await Task.Delay(300, TestContext.Current.CancellationToken);
+
+        Assert.Null(secondPublish);
+        Assert.Empty(harness.Forwarder.Snapshot());
     }
 
     [Fact]
@@ -113,7 +129,7 @@ public sealed class MqttBrokerServiceTests
     public async Task Mqtt_port_configuration_key_is_honored()
     {
         await using var harness = await BrokerHarness.StartAsync(useMqttPortKey: true);
-        await harness.PublishAsync("feeder-01", "feeder/feeder-01/status", """{"online":true}""");
+        Assert.True((await harness.PublishAsync("feeder-01", "feeder/feeder-01/status", """{"online":true}""")).IsSuccess);
         var forwarded = await harness.Forwarder.WaitForAsync(1);
         Assert.Equal("feeder/feeder-01/status", forwarded[0].PartitionKey);
     }
@@ -129,6 +145,8 @@ public sealed class MqttBrokerServiceTests
     {
         private readonly MqttBrokerService _service;
         private readonly CancellationTokenSource _cts = new();
+        private IMqttClient? _publisher;
+        private string? _publisherClientId;
 
         private BrokerHarness(MqttBrokerService service, RecordingForwarder forwarder, int port)
         {
@@ -169,31 +187,64 @@ public sealed class MqttBrokerServiceTests
             return harness;
         }
 
-        public async Task PublishAsync(string clientId, string topic, string? payload)
+        public async Task<MqttClientPublishResult> PublishAsync(string clientId, string topic, string? payload)
         {
-            var factory = new MqttClientFactory();
-            using var client = factory.CreateMqttClient();
-            var options = new MqttClientOptionsBuilder()
-                .WithTcpServer("127.0.0.1", Port)
-                .WithClientId(clientId)
-                .Build();
-            await client.ConnectAsync(options, TestContext.Current.CancellationToken);
-            var builder = new MqttApplicationMessageBuilder().WithTopic(topic);
+            var client = await EnsurePublisherAsync(clientId);
+            var builder = new MqttApplicationMessageBuilder()
+                .WithTopic(topic)
+                .WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce);
             if (payload is not null)
             {
                 builder.WithPayload(payload);
             }
 
-            await client.PublishAsync(builder.Build(), TestContext.Current.CancellationToken);
-            await client.DisconnectAsync(cancellationToken: TestContext.Current.CancellationToken);
+            return await client.PublishAsync(builder.Build(), TestContext.Current.CancellationToken);
         }
 
         public async ValueTask DisposeAsync()
         {
+            await DisconnectPublisherAsync();
             await _cts.CancelAsync();
             await _service.StopAsync(CancellationToken.None);
             _service.Dispose();
             _cts.Dispose();
+        }
+
+        private async Task<IMqttClient> EnsurePublisherAsync(string clientId)
+        {
+            if (_publisher is { IsConnected: true } && _publisherClientId == clientId)
+            {
+                return _publisher;
+            }
+
+            await DisconnectPublisherAsync();
+            var client = new MqttClientFactory().CreateMqttClient();
+            var options = new MqttClientOptionsBuilder()
+                .WithTcpServer("127.0.0.1", Port)
+                .WithClientId(clientId)
+                .Build();
+            var connect = await client.ConnectAsync(options, TestContext.Current.CancellationToken);
+            Assert.Equal(MqttClientConnectResultCode.Success, connect.ResultCode);
+            _publisher = client;
+            _publisherClientId = clientId;
+            return client;
+        }
+
+        private async Task DisconnectPublisherAsync()
+        {
+            if (_publisher is null)
+            {
+                return;
+            }
+
+            if (_publisher.IsConnected)
+            {
+                await _publisher.DisconnectAsync(cancellationToken: TestContext.Current.CancellationToken);
+            }
+
+            _publisher.Dispose();
+            _publisher = null;
+            _publisherClientId = null;
         }
 
         private async Task WaitUntilListeningAsync()
