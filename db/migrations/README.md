@@ -1,18 +1,18 @@
 # db/migrations/
 
-Azure SQL (serverless) migrations.
+Azure SQL (serverless) schema notes and identity scripts.
 
 ## Responsibility
 
-Create and evolve tables and indexes used by ingestion and MCP queries, plus Entra users for workload identities.
+Document tables used by ingestion and MCP queries, plus Entra users for workload identities.
 
 ## What belongs here
 
-- Schema scripts (readings, meals, refills, devices, tare requests, etc.)
+- Schema notes for readings, meals, refills, detector state, devices, tare requests, and so on
 - Indexes aligned with Application queries
 - `002-entra-managed-identity-users.sql` — creates SQL users `FROM EXTERNAL PROVIDER` for ingestion, commands, and MCP
 
-Schema scripts are not implemented yet. EF Core vs Dapper is still open (see `docs/adr/`).
+EF Core owns the table schema. The initial migration `InitialCreate` lives in `src/Feeder.Infrastructure/Persistence/Migrations/`. Apply it with `dotnet ef database update` against the Infrastructure project.
 
 ## Managed identity users
 

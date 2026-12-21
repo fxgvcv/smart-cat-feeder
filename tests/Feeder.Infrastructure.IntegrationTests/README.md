@@ -1,5 +1,9 @@
 # Feeder.Infrastructure.IntegrationTests
 
-Integration tests with real SQL and MQTT in containers.
+Integration tests with a real SQL Server in Testcontainers.
 
-No tests yet.
+One container per test collection, image `mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04`. Migrations run once; tables are cleaned between tests.
+
+Docker must be running. MQTT container tests are not in this PR.
+
+Uses xUnit v3 and `Assert` only.

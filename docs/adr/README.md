@@ -21,7 +21,13 @@ List of decisions already taken. Each item should become a formal ADR later.
 |---|---|
 | [0010](0010-git-branching-strategy.md) | Git branching — dual-trunk TBD with product integration |
 
+## Decided in implementation (formal ADRs still pending)
+
+- Persistence uses EF Core, not Dapper
+- Detector state is stored in SQL, one row per device, JSON plus `RowVersion`, in the same transaction as meals
+- Integration tests use Testcontainers with a real SQL Server
+- Tests use xUnit `Assert`
+
 ## Open (do not decide yet)
 
-- EF Core or Dapper for persistence
 - .NET MQTT client library

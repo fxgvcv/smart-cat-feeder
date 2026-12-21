@@ -4,12 +4,14 @@ Adapters that implement `Feeder.Application` ports. May depend on Application an
 
 ## Folders
 
-| Folder | Planned contents |
+| Folder | Contents |
 |---|---|
-| `Persistence/` | Azure SQL repositories |
+| `Persistence/` | Azure SQL repositories (EF Core) |
 | `Messaging/` | Event Grid MQTT client (publishes `cmd/tare`) |
 | `Time/` | `SystemClock` (`IClock`) |
 
-Prefer managed identity for Azure connections. EF Core vs Dapper and MQTT library still open.
+Prefer managed identity for Azure connections. Persistence uses EF Core. The MQTT library is still open.
 
-Nothing implemented yet.
+SQL persistence is implemented. Messaging and the clock are not.
+
+`AddFeederInfrastructure(services, connectionString)` registers the DbContext and the ingestion write ports as scoped services.
