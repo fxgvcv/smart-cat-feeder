@@ -8,5 +8,6 @@
 | `Feeder.Application.Tests` | Use cases with port fakes |
 | `Feeder.Infrastructure.IntegrationTests` | Real SQL Server in Testcontainers |
 | `Feeder.Architecture.Tests` | Fail the build if the Clean Architecture dependency rule is broken |
+| `Feeder.Functions.Ingestion.Tests` | CloudEvent mapping and telemetry batch ingestion |
 
-Domain, Application, Architecture, and Infrastructure SQL integration tests are implemented. MQTT container tests are not.
+Domain, Application, Architecture, Infrastructure SQL integration, and ingestion Function tests are implemented. MQTT container tests are not.

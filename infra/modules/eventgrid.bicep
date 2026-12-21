@@ -174,6 +174,18 @@ resource mqttToEventHubs 'Microsoft.EventGrid/eventSubscriptions@2025-02-15' = {
       endpointType: 'EventHub'
       properties: {
         resourceId: eventHubResourceId
+        // PartitionKey from the CloudEvent subject (MQTT topic). See:
+        // https://learn.microsoft.com/azure/event-grid/delivery-properties
+        // https://learn.microsoft.com/azure/templates/microsoft.eventgrid/topics/eventsubscriptions
+        deliveryAttributeMappings: [
+          {
+            name: 'PartitionKey'
+            type: 'Dynamic'
+            properties: {
+              sourceField: 'subject'
+            }
+          }
+        ]
       }
     }
   }
