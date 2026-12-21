@@ -9,4 +9,4 @@
 | `Feeder.Infrastructure.IntegrationTests` | Real SQL and MQTT in containers |
 | `Feeder.Architecture.Tests` | Fail the build if the Clean Architecture dependency rule is broken |
 
-No tests implemented yet.
+Domain, Application, and Architecture tests are implemented. Infrastructure integration tests are not.
