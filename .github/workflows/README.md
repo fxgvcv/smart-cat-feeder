@@ -4,7 +4,7 @@ GitHub Actions for the Smart Cat Feeder monorepo.
 
 ## Cloud CI
 
-[`cloud-ci.yml`](cloud-ci.yml) runs on pull requests and pushes that touch cloud paths, targeting `trunk/cloud` and `main`.
+[`cloud-ci.yml`](cloud-ci.yml) runs on pull requests and pushes that touch cloud paths (`src/`, `tests/`, `tools/`, `infra/`, and shared build files), targeting `trunk/cloud` and `main`.
 
 Jobs:
 

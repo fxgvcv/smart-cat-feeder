@@ -3,9 +3,9 @@
     "Values": {
         "AzureWebJobsStorage": "UseDevelopmentStorage=true",
         "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
-        "EventHubConnection__fullyQualifiedNamespace": "<eventhubs-namespace>.servicebus.windows.net"
+        "EventHubConnection": "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
     },
     "ConnectionStrings": {
-        "FeederSql": "Server=tcp:<server>.database.windows.net,1433;Initial Catalog=<database>;Encrypt=True;Authentication=Active Directory Managed Identity;"
+        "FeederSql": "Server=127.0.0.1,1433;Database=Feeder;User Id=sa;Password=<password>;TrustServerCertificate=True;Encrypt=True"
     }
 }

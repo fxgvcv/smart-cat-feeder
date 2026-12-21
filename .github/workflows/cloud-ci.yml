@@ -6,6 +6,7 @@ on:
     paths:
       - "src/**"
       - "tests/**"
+      - "tools/**"
       - "infra/**"
       - "Directory.*.props"
       - "global.json"
@@ -16,6 +17,7 @@ on:
     paths:
       - "src/**"
       - "tests/**"
+      - "tools/**"
       - "infra/**"
       - "Directory.*.props"
       - "global.json"

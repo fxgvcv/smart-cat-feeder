@@ -36,9 +36,12 @@ src/
   Feeder.Functions.Commands/
   Feeder.Mcp/
 tests/
+tools/local-event-grid/   # Local MQTT broker that imitates Event Grid routing
+local/                    # docker-compose for Azurite, Event Hubs emulator, SQL Server
 db/migrations/
 infra/
 docs/adr/
+docs/local-development.md
 .github/workflows/
 .cursor/rules/
 AGENTS.md
@@ -47,6 +50,10 @@ AGENTS.md
 ## Git flow
 
 Trunk Based Development with two area trunks and one product line: day-to-day work lands on `trunk/cloud` or `trunk/firmware` via short-lived `feature/<name>` / `bugfix/<name>` branches; `main` holds the integrated product baseline. Details: [`docs/adr/0010-git-branching-strategy.md`](docs/adr/0010-git-branching-strategy.md).
+
+## Local development
+
+Run MQTT → local Event Grid → Event Hubs emulator → Ingestion Function → SQL Server on a developer machine: [`docs/local-development.md`](docs/local-development.md).
 
 ## Status
 
