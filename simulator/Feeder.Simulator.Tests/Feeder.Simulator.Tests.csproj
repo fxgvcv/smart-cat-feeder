@@ -17,5 +17,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Feeder.Simulator\Feeder.Simulator.csproj" />
+    <ProjectReference Include="..\..\src\Feeder.Domain\Feeder.Domain.csproj" />
   </ItemGroup>
 </Project>

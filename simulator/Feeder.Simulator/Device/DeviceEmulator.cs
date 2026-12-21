@@ -1,7 +1,7 @@
 namespace Feeder.Simulator.Device;
 
 /// <summary>
-/// Pure ESP32 telemetry/status policy: stable threshold, publish delta, heartbeat, seq.
+/// Pure ESP32 telemetry/status policy: stable threshold, publish delta, stable transition, heartbeat, seq.
 /// Uses wall-clock timestamps from the caller (real <see cref="TimeProvider"/>).
 /// </summary>
 public sealed class DeviceEmulator
@@ -13,6 +13,7 @@ public sealed class DeviceEmulator
     private readonly DateTimeOffset _bootAt;
     private decimal? _previousSampleWeight;
     private decimal? _lastPublishedWeight;
+    private bool _lastPublishedWasUnstable;
     private DateTimeOffset? _lastTelemetryAt;
     private DateTimeOffset? _lastStatusAt;
     private int _nextSeq;
@@ -38,11 +39,14 @@ public sealed class DeviceEmulator
 
         var dueToDelta = _lastPublishedWeight is null
             || Math.Abs(measuredWeightGrams - _lastPublishedWeight.Value) >= PublishDeltaGrams;
+        var dueToStableTransition = _lastPublishedWeight is not null
+            && _lastPublishedWasUnstable
+            && stable;
         var dueToHeartbeat = _lastTelemetryAt is null
             || timestamp - _lastTelemetryAt.Value >= _heartbeat;
 
         TelemetryPayload? telemetry = null;
-        if (dueToDelta || dueToHeartbeat)
+        if (dueToDelta || dueToStableTransition || dueToHeartbeat)
         {
             var seq = _nextSeq++;
             var rounded = Math.Round(measuredWeightGrams, 1, MidpointRounding.AwayFromZero);
@@ -52,6 +56,7 @@ public sealed class DeviceEmulator
                 stable,
                 seq);
             _lastPublishedWeight = rounded;
+            _lastPublishedWasUnstable = !stable;
             _lastTelemetryAt = timestamp;
         }
 

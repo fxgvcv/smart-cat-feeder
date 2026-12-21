@@ -59,15 +59,21 @@ public sealed class SimulatorEngineTests
 
         await RunWithFakeTimeAsync(time, engine, scenario.DurationSeconds, speed: 1);
 
-        Assert.Equal(2, mqtt.Telemetry.Count);
+        // Abrupt 100→110 publishes unstable, then the stable-transition rule re-publishes 110 stable.
+        Assert.Equal(3, mqtt.Telemetry.Count);
         Assert.Equal(100.0m, mqtt.Telemetry[0].WeightG);
         Assert.Equal(110.0m, mqtt.Telemetry[1].WeightG);
+        Assert.Equal(110.0m, mqtt.Telemetry[2].WeightG);
         Assert.True(mqtt.Telemetry[0].Stable);
         Assert.False(mqtt.Telemetry[1].Stable);
+        Assert.True(mqtt.Telemetry[2].Stable);
         Assert.Equal((Start + offset).ToUnixTimeMilliseconds(), mqtt.Telemetry[0].Ts);
         Assert.Equal(
             (Start + offset + TimeSpan.FromSeconds(3)).ToUnixTimeMilliseconds(),
             mqtt.Telemetry[1].Ts);
+        Assert.Equal(
+            (Start + offset + TimeSpan.FromSeconds(4)).ToUnixTimeMilliseconds(),
+            mqtt.Telemetry[2].Ts);
     }
 
     [Fact]
