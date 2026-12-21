@@ -1,5 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <RootNamespace>Feeder.Simulator</RootNamespace>
+    <AssemblyName>Feeder.Simulator</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MQTTnet" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Feeder.Simulator.Tests" />
+  </ItemGroup>
 </Project>

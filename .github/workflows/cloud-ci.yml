@@ -5,15 +5,6 @@ on:
     branches: [trunk/cloud, main]
   push:
     branches: [trunk/cloud, main]
-    paths:
-      - "src/**"
-      - "tests/**"
-      - "tools/**"
-      - "infra/**"
-      - "Directory.*.props"
-      - "global.json"
-      - "*.sln"
-      - ".github/workflows/cloud-ci.yml"
 
 permissions:
   contents: read

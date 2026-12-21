@@ -91,6 +91,84 @@ docker compose -f local/docker-compose.yml --env-file local/.env exec sql \
 
 You should see `feeder-01` with `WeightGrams` `312.4` and `Sequence` `1024`.
 
+## Run a simulated meal
+
+With the compose stack and Ingestion Function already running (steps 2–4), leave `Detection__WindowSeconds` at the default `300` (or omit it). Run a real-time meal (~8 minutes wall clock at `--speed 1`):
+
+```bash
+dotnet run --project simulator/Feeder.Simulator -- \
+  --scenario meal \
+  --device feeder-01 \
+  --host 127.0.0.1 \
+  --port 1883 \
+  --speed 1
+```
+
+The simulator uses the **real clock** for every `ts`. When it finishes, query SQL (replace `<password>`):
+
+```bash
+docker compose -f local/docker-compose.yml --env-file local/.env exec sql \
+  /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P '<password>' -C -d Feeder \
+  -Q "SELECT DeviceId, StartedAt, EndedAt, ConsumedGrams FROM Meals WHERE DeviceId = 'feeder-01' ORDER BY EndedAt; SELECT DeviceId, LastReadingAt FROM DetectorStates WHERE DeviceId = 'feeder-01';"
+```
+
+Expect one `Meals` row for `feeder-01` with `ConsumedGrams` ≈ `12`, and `DetectorStates.LastReadingAt` advanced.
+
+## Accelerated meal demo
+
+To finish in seconds, keep real timestamps and scale **detection** only — never invent time, and do **not** scale the 60 s clock-skew window.
+
+1. Stop the Function if it is running.
+2. In `src/Feeder.Functions.Ingestion/local.settings.json`, set:
+
+```json
+"Detection__WindowSeconds": "5"
+```
+
+3. Start the Function again. It should log a warning that Detection thresholds are non-default.
+4. Run:
+
+```bash
+dotnet run --project simulator/Feeder.Simulator -- \
+  --scenario meal \
+  --device feeder-01 \
+  --host 127.0.0.1 \
+  --port 1883 \
+  --speed 60 \
+  --heartbeat-seconds 5
+```
+
+5. Query `Meals` as above. Expect ≈ `12` g for `feeder-01`.
+
+Restore `Detection__WindowSeconds` to `300` (or remove the override) when you are done.
+
+## Faulty clock demo
+
+With default Detection thresholds (and clock-skew tolerance still 60 s), publish a meal whose `ts` is two minutes ahead:
+
+```bash
+dotnet run --project simulator/Feeder.Simulator -- \
+  --scenario meal \
+  --device feeder-01 \
+  --host 127.0.0.1 \
+  --port 1883 \
+  --speed 60 \
+  --heartbeat-seconds 5 \
+  --clock-offset-seconds 120
+```
+
+For this demo, either use a fresh database device row or a device id that has no open meal. Query:
+
+```bash
+docker compose -f local/docker-compose.yml --env-file local/.env exec sql \
+  /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P '<password>' -C -d Feeder \
+  -Q "SELECT DeviceId, Timestamp, IsClockSuspect FROM Readings WHERE DeviceId = 'feeder-01' ORDER BY Timestamp DESC; SELECT DeviceId, StartedAt, ConsumedGrams FROM Meals WHERE DeviceId = 'feeder-01'; SELECT DeviceId, LastReadingAt FROM DetectorStates WHERE DeviceId = 'feeder-01';"
+```
+
+Expect `IsClockSuspect = 1` on the new readings, **no** new `Meals` row from those readings, and `DetectorStates.LastReadingAt` **not** advanced by the suspect timestamps.
+
+More simulator flags: [`simulator/README.md`](../simulator/README.md).
+
 ## What differs from the cloud
 
 | Local | Cloud |
