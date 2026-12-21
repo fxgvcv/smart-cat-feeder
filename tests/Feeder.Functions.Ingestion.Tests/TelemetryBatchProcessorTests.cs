@@ -82,7 +82,6 @@ public sealed class TelemetryBatchProcessorTests
                     call.ArgAt<bool>(2))));
 
             Processor = new TelemetryBatchProcessor(
-                new TelemetryEventMapper(),
                 new ProcessTelemetryBatch(DetectorStates, Readings, FeedingEvents, UnitOfWork),
                 new EnabledLogger<TelemetryBatchProcessor>());
         }

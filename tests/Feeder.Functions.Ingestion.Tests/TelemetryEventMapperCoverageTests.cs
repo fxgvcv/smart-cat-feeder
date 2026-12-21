@@ -5,15 +5,13 @@ namespace Feeder.Functions.Ingestion.Tests;
 
 public sealed class TelemetryEventMapperCoverageTests
 {
-    private readonly TelemetryEventMapper _mapper = new();
-
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
     public void Empty_CloudEvent_body_is_invalid(string? body)
     {
-        var result = _mapper.Map(body, CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(body, CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -21,7 +19,7 @@ public sealed class TelemetryEventMapperCoverageTests
     [Fact]
     public void CloudEvent_that_is_not_an_object_is_invalid()
     {
-        var result = _mapper.Map("[]", CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map("[]", CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -37,7 +35,7 @@ public sealed class TelemetryEventMapperCoverageTests
             }
             """;
 
-        var result = _mapper.Map(json, CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(json, CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -53,7 +51,7 @@ public sealed class TelemetryEventMapperCoverageTests
             }
             """;
 
-        var result = _mapper.Map(json, CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(json, CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -61,7 +59,7 @@ public sealed class TelemetryEventMapperCoverageTests
     [Fact]
     public void Telemetry_suffix_with_missing_device_is_invalid()
     {
-        var result = _mapper.Map(
+        var result = TelemetryEventMapper.Map(
             CloudEventFixtures.TelemetryWithData(subject: "feeder/telemetry"),
             CloudEventFixtures.EnqueuedAt);
 
@@ -71,7 +69,7 @@ public sealed class TelemetryEventMapperCoverageTests
     [Fact]
     public void Blank_subject_is_invalid()
     {
-        var result = _mapper.Map(
+        var result = TelemetryEventMapper.Map(
             CloudEventFixtures.TelemetryWithData(subject: " "),
             CloudEventFixtures.EnqueuedAt);
 
@@ -81,7 +79,7 @@ public sealed class TelemetryEventMapperCoverageTests
     [Fact]
     public void Unrecognized_subject_is_skipped_and_not_invalid()
     {
-        var result = _mapper.Map(
+        var result = TelemetryEventMapper.Map(
             CloudEventFixtures.NonTelemetry("other/device/event"),
             CloudEventFixtures.EnqueuedAt);
 
@@ -98,7 +96,7 @@ public sealed class TelemetryEventMapperCoverageTests
             }
             """;
 
-        var result = _mapper.Map(json, CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(json, CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -114,7 +112,7 @@ public sealed class TelemetryEventMapperCoverageTests
             }
             """;
 
-        var result = _mapper.Map(json, CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(json, CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Reading, result.Outcome);
         Assert.NotNull(result.Reading);
@@ -132,7 +130,7 @@ public sealed class TelemetryEventMapperCoverageTests
             }
             """;
 
-        var result = _mapper.Map(json, CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(json, CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -148,7 +146,7 @@ public sealed class TelemetryEventMapperCoverageTests
             }
             """;
 
-        var result = _mapper.Map(json, CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(json, CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -164,7 +162,7 @@ public sealed class TelemetryEventMapperCoverageTests
             }
             """;
 
-        var result = _mapper.Map(json, CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(json, CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -181,7 +179,7 @@ public sealed class TelemetryEventMapperCoverageTests
             }
             """;
 
-        var result = _mapper.Map(json, CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(json, CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -189,7 +187,7 @@ public sealed class TelemetryEventMapperCoverageTests
     [Fact]
     public void Payload_that_is_not_an_object_is_invalid()
     {
-        var result = _mapper.Map(
+        var result = TelemetryEventMapper.Map(
             CloudEventFixtures.TelemetryWithDataBase64("[]"),
             CloudEventFixtures.EnqueuedAt);
 
@@ -200,7 +198,7 @@ public sealed class TelemetryEventMapperCoverageTests
     public void Stable_that_is_not_a_boolean_is_invalid()
     {
         var payload = """{"ts":1765890000123,"weight_g":312.4,"stable":"yes","seq":1024}""";
-        var result = _mapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -209,7 +207,7 @@ public sealed class TelemetryEventMapperCoverageTests
     public void Missing_seq_is_invalid()
     {
         var payload = """{"ts":1765890000123,"weight_g":312.4,"stable":true}""";
-        var result = _mapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -227,7 +225,7 @@ public sealed class TelemetryEventMapperCoverageTests
             }
             """;
 
-        var result = _mapper.Map(json, CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(json, CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Reading, result.Outcome);
     }
@@ -243,7 +241,7 @@ public sealed class TelemetryEventMapperCoverageTests
             }
             """;
 
-        var result = _mapper.Map(json, CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(json, CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -252,7 +250,7 @@ public sealed class TelemetryEventMapperCoverageTests
     public void Missing_ts_is_invalid()
     {
         var payload = """{"weight_g":312.4,"stable":true,"seq":1024}""";
-        var result = _mapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -261,7 +259,7 @@ public sealed class TelemetryEventMapperCoverageTests
     public void Ts_outside_supported_range_is_invalid()
     {
         var payload = """{"ts":9223372036854775807,"weight_g":312.4,"stable":true,"seq":1024}""";
-        var result = _mapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -270,7 +268,7 @@ public sealed class TelemetryEventMapperCoverageTests
     public void Missing_stable_is_invalid()
     {
         var payload = """{"ts":1765890000123,"weight_g":312.4,"seq":1024}""";
-        var result = _mapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -279,7 +277,7 @@ public sealed class TelemetryEventMapperCoverageTests
     public void Negative_seq_is_invalid()
     {
         var payload = """{"ts":1765890000123,"weight_g":312.4,"stable":true,"seq":-1}""";
-        var result = _mapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }
@@ -288,7 +286,7 @@ public sealed class TelemetryEventMapperCoverageTests
     public void Weight_g_below_minus_500_is_invalid()
     {
         var payload = """{"ts":1765890000123,"weight_g":-500.1,"stable":true,"seq":1024}""";
-        var result = _mapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(CloudEventFixtures.TelemetryWithData(payload), CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
     }

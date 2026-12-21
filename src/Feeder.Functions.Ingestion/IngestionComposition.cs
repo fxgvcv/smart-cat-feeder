@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Feeder.Functions.Ingestion;
 
 /// <summary>
-/// Registers the ingestion use case, mapper, and SQL adapters.
+/// Registers the ingestion use case and SQL adapters.
 /// </summary>
 public static class IngestionComposition
 {
@@ -26,7 +26,6 @@ public static class IngestionComposition
 
         // Application has no DI helper; the entry registers the use case.
         services.AddScoped<ProcessTelemetryBatch>();
-        services.AddSingleton<TelemetryEventMapper>();
         services.AddScoped<TelemetryBatchProcessor>();
         services.AddFeederInfrastructure(connectionString);
         return services;

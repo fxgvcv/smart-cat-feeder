@@ -47,7 +47,6 @@ public sealed class IngestTelemetryTests
 
         Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(ProcessTelemetryBatch));
         Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(TelemetryBatchProcessor));
-        Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(TelemetryEventMapper));
     }
 
     [Fact]
@@ -84,7 +83,6 @@ public sealed class IngestTelemetryTests
                 .Do(call => StoredReadings.Add(call.ArgAt<WeightReading>(0)));
 
             Processor = new TelemetryBatchProcessor(
-                new TelemetryEventMapper(),
                 new ProcessTelemetryBatch(DetectorStates, Readings, FeedingEvents, UnitOfWork),
                 new EnabledLogger<TelemetryBatchProcessor>());
         }

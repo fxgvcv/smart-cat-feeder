@@ -11,20 +11,16 @@ namespace Feeder.Functions.Ingestion;
 /// </summary>
 public sealed class TelemetryBatchProcessor
 {
-    private readonly TelemetryEventMapper _mapper;
     private readonly ProcessTelemetryBatch _processTelemetryBatch;
     private readonly ILogger<TelemetryBatchProcessor> _logger;
 
     public TelemetryBatchProcessor(
-        TelemetryEventMapper mapper,
         ProcessTelemetryBatch processTelemetryBatch,
         ILogger<TelemetryBatchProcessor> logger)
     {
-        ArgumentNullException.ThrowIfNull(mapper);
         ArgumentNullException.ThrowIfNull(processTelemetryBatch);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _mapper = mapper;
         _processTelemetryBatch = processTelemetryBatch;
         _logger = logger;
     }
@@ -38,7 +34,7 @@ public sealed class TelemetryBatchProcessor
 
         foreach (var eventData in events)
         {
-            var mapped = _mapper.Map(eventData.EventBody.ToString(), eventData.EnqueuedTime);
+            var mapped = TelemetryEventMapper.Map(eventData.EventBody.ToString(), eventData.EnqueuedTime);
             switch (mapped.Outcome)
             {
                 case TelemetryMapOutcome.Reading:

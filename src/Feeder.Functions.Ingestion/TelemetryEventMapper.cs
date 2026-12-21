@@ -9,7 +9,7 @@ namespace Feeder.Functions.Ingestion;
 /// Maps Event Grid MQTT CloudEvents to telemetry readings.
 /// Unknown JSON fields are ignored. Invalid events never throw.
 /// </summary>
-public sealed class TelemetryEventMapper
+public static class TelemetryEventMapper
 {
     private const decimal MinWeightGrams = -500m;
     private const decimal MaxWeightGrams = 6000m;
@@ -17,7 +17,7 @@ public sealed class TelemetryEventMapper
     /// <summary>
     /// Maps one CloudEvent body. <paramref name="enqueuedAt"/> is the Event Hubs enqueue time.
     /// </summary>
-    public TelemetryMapResult Map(string? cloudEventJson, DateTimeOffset enqueuedAt)
+    public static TelemetryMapResult Map(string? cloudEventJson, DateTimeOffset enqueuedAt)
     {
         if (string.IsNullOrWhiteSpace(cloudEventJson))
         {
