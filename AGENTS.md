@@ -10,15 +10,19 @@ Solo portfolio project: a smart scale (HX711 + ESP32) publishes weight via MQTT 
 
 - `firmware/` — ESP32 (Arduino C++)
 - `simulator/` — MQTT simulator in .NET
+- `tools/` — local Event Grid (MQTT broker for local development)
 - `contracts/` — source of truth for the MQTT contract
 - `src/Feeder.Domain` — pure rules (no Azure)
 - `src/Feeder.Application` — use cases and ports
 - `src/Feeder.Infrastructure` — SQL, MQTT, clock
+- `src/Feeder.Infrastructure/Persistence/Migrations/` — EF Core migrations
 - `src/Feeder.Functions.*` and `Feeder.Mcp` — entry points
 - `tests/` — domain, application, integration, architecture
-- `db/migrations/` — Azure SQL schema
+- `local/` — docker-compose environment for local runs
+- `db/migrations/` — Azure SQL notes and Entra identity scripts (not EF schema)
 - `infra/` — Bicep
 - `docs/adr/` — architecture decisions
+- `docs/local-development.md` — how to run the local stack
 
 ## Ground rules
 
@@ -26,6 +30,11 @@ Solo portfolio project: a smart scale (HX711 + ESP32) publishes weight via MQTT 
 2. **Clean Architecture:** business rules in `Feeder.Domain`; use cases and ports in `Feeder.Application`; technology in `Feeder.Infrastructure`; entries only call use cases (Infrastructure only for DI registration).
 3. **Secrets:** never in the repository (`secrets.h`, certificates, connection strings, `.env`, `local.settings.json`). No passwords are exposed in the repository.
 4. **Language:** code names, commits, and documentation in English.
-5. **This phase:** structure and contracts only — no application code, workflow YAML, or Azure resources until a task asks for them.
+5. **Small PRs:** Work in small PRs, one slice step at a time; do not start the next step unless the task asks for it.
+6. **Test integrity:** Never change test data, expected values, scenarios, configuration thresholds or assertions to make a
+   failing test or an end-to-end result pass. If a test or result does not match what the task asked for,
+   stop and report it under "What to review" as a possible bug, with the actual vs expected values.
+   Changing a test is only allowed when the task explicitly changes the behavior it checks, and the PR
+   must say so. Deleting an assertion counts as changing the test.
 
 See `.cursor/rules/` for area-specific rules (firmware, .NET, infra, contracts).
