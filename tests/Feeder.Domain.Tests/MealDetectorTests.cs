@@ -8,6 +8,7 @@ public sealed class MealDetectorTests
 {
     private const string DeviceId = "feeder-01";
     private static readonly DateTimeOffset T0 = DateTimeOffset.FromUnixTimeMilliseconds(1_765_890_000_000);
+    private static readonly DateTimeOffset ClockDay = new(2026, 12, 21, 10, 0, 0, TimeSpan.Zero);
     private static readonly DetectionThresholds Thresholds = new();
 
     [Theory]
@@ -23,15 +24,14 @@ public sealed class MealDetectorTests
 
         var closeEvents = Process(
             detector,
-            Stable(T0.AddSeconds(10 + Thresholds.MealEndStableSeconds), 100.0m - dropGrams, sequence: 3));
+            Stable(T0.AddSeconds(10 + Thresholds.WindowSeconds), 100.0m - dropGrams, sequence: 3));
 
         if (expectMeal)
         {
-            var meal = Assert.Single(closeEvents);
-            var detected = Assert.IsType<FeedingEvent.Meal>(meal);
-            Assert.Equal(T0.AddSeconds(10), detected.StartedAt);
-            Assert.Equal(T0.AddSeconds(10 + Thresholds.MealEndStableSeconds), detected.EndedAt);
-            Assert.Equal(dropGrams, detected.ConsumedGrams);
+            var meal = Assert.IsType<FeedingEvent.Meal>(Assert.Single(closeEvents));
+            Assert.Equal(T0, meal.StartedAt);
+            Assert.Equal(T0.AddSeconds(10 + Thresholds.WindowSeconds), meal.EndedAt);
+            Assert.Equal(dropGrams, meal.ConsumedGrams);
         }
         else
         {
@@ -40,27 +40,122 @@ public sealed class MealDetectorTests
     }
 
     [Fact]
-    public void Meal_in_two_bites_is_one_meal()
+    public void Two_three_gram_nibbles_two_minutes_apart_are_one_meal_of_six_grams()
+    {
+        var detector = CreateDetector();
+        Process(detector, Stable(T0, 90.0m, sequence: 1));
+        Assert.Empty(Process(detector, Stable(T0.AddMinutes(2), 87.0m, sequence: 2)));
+
+        var openEvents = Process(detector, Stable(T0.AddMinutes(4), 84.0m, sequence: 3));
+        Assert.Empty(openEvents);
+
+        var closeEvents = Process(
+            detector,
+            Stable(T0.AddMinutes(4).AddSeconds(Thresholds.WindowSeconds), 84.0m, sequence: 4));
+
+        var meal = Assert.IsType<FeedingEvent.Meal>(Assert.Single(closeEvents));
+        Assert.Equal(T0, meal.StartedAt);
+        Assert.Equal(6.0m, meal.ConsumedGrams);
+    }
+
+    [Fact]
+    public void Two_three_gram_nibbles_across_a_five_minute_clock_boundary_are_still_one_meal()
+    {
+        var detector = CreateDetector();
+        var baselineAt = ClockDay.AddMinutes(3);
+        var firstNibbleAt = ClockDay.AddMinutes(4);
+        var secondNibbleAt = ClockDay.AddMinutes(6);
+
+        Process(detector, Stable(baselineAt, 90.0m, sequence: 1));
+        Assert.Empty(Process(detector, Stable(firstNibbleAt, 87.0m, sequence: 2)));
+        Assert.Empty(Process(detector, Stable(secondNibbleAt, 84.0m, sequence: 3)));
+
+        var closeEvents = Process(
+            detector,
+            Stable(secondNibbleAt.AddSeconds(Thresholds.WindowSeconds), 84.0m, sequence: 4));
+
+        var meal = Assert.IsType<FeedingEvent.Meal>(Assert.Single(closeEvents));
+        Assert.Equal(baselineAt, meal.StartedAt);
+        Assert.Equal(6.0m, meal.ConsumedGrams);
+    }
+
+    [Fact]
+    public void Two_three_gram_nibbles_ten_minutes_apart_are_not_a_meal()
+    {
+        var detector = CreateDetector();
+        Process(detector, Stable(T0, 90.0m, sequence: 1));
+
+        Assert.Empty(Process(detector, Stable(T0.AddMinutes(10), 87.0m, sequence: 2)));
+        Assert.Empty(Process(detector, Stable(T0.AddMinutes(20), 84.0m, sequence: 3)));
+        Assert.Empty(Process(
+            detector,
+            Stable(T0.AddMinutes(20).AddSeconds(Thresholds.WindowSeconds), 84.0m, sequence: 4)));
+    }
+
+    [Fact]
+    public void Meal_in_two_bites_with_a_one_minute_pause_is_one_meal()
     {
         var detector = CreateDetector();
         Process(detector, Stable(T0, 200.0m, sequence: 1));
         Process(detector, Stable(T0.AddSeconds(5), 190.0m, sequence: 2));
-        Process(detector, Stable(T0.AddSeconds(20), 175.0m, sequence: 3));
+        Process(detector, Stable(T0.AddSeconds(65), 175.0m, sequence: 3));
 
         var events = Process(
             detector,
-            Stable(T0.AddSeconds(20 + Thresholds.MealEndStableSeconds), 175.0m, sequence: 4));
+            Stable(T0.AddSeconds(65 + Thresholds.WindowSeconds), 175.0m, sequence: 4));
 
         var meal = Assert.IsType<FeedingEvent.Meal>(Assert.Single(events));
-        Assert.Equal(T0.AddSeconds(5), meal.StartedAt);
-        Assert.Equal(T0.AddSeconds(20 + Thresholds.MealEndStableSeconds), meal.EndedAt);
+        Assert.Equal(T0, meal.StartedAt);
+        Assert.Equal(T0.AddSeconds(65 + Thresholds.WindowSeconds), meal.EndedAt);
         Assert.Equal(25.0m, meal.ConsumedGrams);
     }
 
+    [Fact]
+    public void Heartbeat_with_noise_closes_the_meal_at_the_first_reading_five_minutes_after_the_last_drop()
+    {
+        var detector = CreateDetector();
+        var dropAt = T0.AddSeconds(12);
+        Process(detector, Stable(T0, 180.0m, sequence: 1));
+        Process(detector, Stable(dropAt, 160.0m, sequence: 2));
+
+        Assert.Empty(Process(detector, Stable(dropAt.AddMinutes(2), 159.8m, sequence: 3)));
+
+        var events = Process(detector, Stable(dropAt.AddSeconds(Thresholds.WindowSeconds), 159.7m, sequence: 4));
+
+        var meal = Assert.IsType<FeedingEvent.Meal>(Assert.Single(events));
+        Assert.Equal(T0, meal.StartedAt);
+        Assert.Equal(dropAt.AddSeconds(Thresholds.WindowSeconds), meal.EndedAt);
+        Assert.Equal(20.0m, meal.ConsumedGrams);
+    }
+
+    [Fact]
+    public void Stable_reading_three_grams_lower_during_the_meal_extends_it()
+    {
+        var detector = CreateDetector();
+        var firstDropAt = T0.AddSeconds(8);
+        var secondDropAt = firstDropAt.AddMinutes(1);
+        Process(detector, Stable(T0, 180.0m, sequence: 1));
+        Process(detector, Stable(firstDropAt, 160.0m, sequence: 2));
+
+        Assert.Empty(Process(detector, Stable(secondDropAt, 157.0m, sequence: 3)));
+        Assert.Empty(Process(
+            detector,
+            Stable(secondDropAt.AddSeconds(Thresholds.WindowSeconds - 1), 157.0m, sequence: 4)));
+
+        var events = Process(
+            detector,
+            Stable(secondDropAt.AddSeconds(Thresholds.WindowSeconds), 157.0m, sequence: 5));
+
+        var meal = Assert.IsType<FeedingEvent.Meal>(Assert.Single(events));
+        Assert.Equal(T0, meal.StartedAt);
+        Assert.Equal(secondDropAt.AddSeconds(Thresholds.WindowSeconds), meal.EndedAt);
+        Assert.Equal(23.0m, meal.ConsumedGrams);
+    }
+
     [Theory]
-    [InlineData(59, false)]
-    [InlineData(60, true)]
-    public void Meal_closes_only_when_a_reading_arrives_at_least_sixty_seconds_after_the_last_drop(
+    [InlineData(299, false)]
+    [InlineData(300, true)]
+    public void Meal_closes_only_when_a_reading_arrives_at_least_five_minutes_after_the_last_drop(
         int secondsAfterLastDrop,
         bool expectClosed)
     {
@@ -85,38 +180,21 @@ public sealed class MealDetectorTests
     }
 
     [Fact]
-    public void Heartbeat_five_minutes_later_closes_the_meal()
-    {
-        var detector = CreateDetector();
-        Process(detector, Stable(T0, 180.0m, sequence: 1));
-        Process(detector, Stable(T0.AddSeconds(12), 160.0m, sequence: 2));
-
-        var events = Process(detector, Stable(T0.AddMinutes(5).AddSeconds(12), 160.0m, sequence: 3));
-
-        var meal = Assert.IsType<FeedingEvent.Meal>(Assert.Single(events));
-        Assert.Equal(T0.AddSeconds(12), meal.StartedAt);
-        Assert.Equal(T0.AddMinutes(5).AddSeconds(12), meal.EndedAt);
-        Assert.Equal(20.0m, meal.ConsumedGrams);
-    }
-
-    [Fact]
     public void Unstable_readings_in_the_middle_are_ignored()
     {
         var detector = CreateDetector();
         Process(detector, Stable(T0, 120.0m, sequence: 1));
         Assert.Empty(Process(detector, Unstable(T0.AddSeconds(3), 90.0m, sequence: 2)));
 
-        var afterUnstableDrop = Process(detector, Stable(T0.AddSeconds(6), 110.0m, sequence: 3));
-        Assert.Empty(afterUnstableDrop);
-
+        Assert.Empty(Process(detector, Stable(T0.AddSeconds(6), 110.0m, sequence: 3)));
         Assert.Empty(Process(detector, Unstable(T0.AddSeconds(20), 50.0m, sequence: 4)));
 
         var closeEvents = Process(
             detector,
-            Stable(T0.AddSeconds(6 + Thresholds.MealEndStableSeconds), 110.0m, sequence: 5));
+            Stable(T0.AddSeconds(6 + Thresholds.WindowSeconds), 110.0m, sequence: 5));
 
         var meal = Assert.IsType<FeedingEvent.Meal>(Assert.Single(closeEvents));
-        Assert.Equal(T0.AddSeconds(6), meal.StartedAt);
+        Assert.Equal(T0, meal.StartedAt);
         Assert.Equal(10.0m, meal.ConsumedGrams);
     }
 
@@ -154,7 +232,7 @@ public sealed class MealDetectorTests
         Assert.Equal(2, events.Count);
         var meal = Assert.IsType<FeedingEvent.Meal>(events[0]);
         var refill = Assert.IsType<FeedingEvent.Refill>(events[1]);
-        Assert.Equal(T0.AddSeconds(4), meal.StartedAt);
+        Assert.Equal(T0, meal.StartedAt);
         Assert.Equal(T0.AddSeconds(30), meal.EndedAt);
         Assert.Equal(20.0m, meal.ConsumedGrams);
         Assert.Equal(T0.AddSeconds(30), refill.At);
@@ -170,20 +248,28 @@ public sealed class MealDetectorTests
 
         for (var step = 1; step <= 4; step++)
         {
-            weight -= Thresholds.DeviceMinChangeGrams;
+            weight -= Thresholds.NoiseGrams;
             var events = Process(detector, Stable(T0.AddHours(2 * step), weight, sequence: step + 1));
             Assert.Empty(events);
         }
     }
 
     [Fact]
-    public void Two_three_gram_nibbles_ten_minutes_apart_are_not_a_meal()
+    public void After_a_meal_closes_the_same_drop_is_not_detected_again()
     {
         var detector = CreateDetector();
-        Process(detector, Stable(T0, 90.0m, sequence: 1));
+        Process(detector, Stable(T0, 100.0m, sequence: 1));
+        Process(detector, Stable(T0.AddSeconds(10), 90.0m, sequence: 2));
 
-        Assert.Empty(Process(detector, Stable(T0.AddMinutes(10), 87.0m, sequence: 2)));
-        Assert.Empty(Process(detector, Stable(T0.AddMinutes(20), 84.0m, sequence: 3)));
+        var closeAt = T0.AddSeconds(10 + Thresholds.WindowSeconds);
+        var closeEvents = Process(detector, Stable(closeAt, 90.0m, sequence: 3));
+        Assert.IsType<FeedingEvent.Meal>(Assert.Single(closeEvents));
+
+        Assert.Empty(Process(detector, Stable(closeAt.AddSeconds(30), 90.0m, sequence: 4)));
+        Assert.Empty(Process(detector, Stable(closeAt.AddMinutes(2), 90.0m, sequence: 5)));
+        Assert.Empty(Process(
+            detector,
+            Stable(closeAt.AddMinutes(2).AddSeconds(Thresholds.WindowSeconds), 90.0m, sequence: 6)));
     }
 
     [Fact]

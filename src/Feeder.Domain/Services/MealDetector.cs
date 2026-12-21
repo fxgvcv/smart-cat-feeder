@@ -7,19 +7,20 @@ namespace Feeder.Domain.Services;
 /// Detects meals and refills for a single device from ordered telemetry readings.
 /// Time comes only from <see cref="WeightReading.Timestamp"/>. There is no timer:
 /// a meal ends only when a later reading confirms it.
+/// The detector keeps stable readings from the last <see cref="DetectionThresholds.WindowSeconds"/>.
 /// </summary>
 public sealed class MealDetector
 {
     private readonly string _deviceId;
     private readonly DetectionThresholds _thresholds;
+    private readonly List<StableSample> _window = [];
 
     private DateTimeOffset? _lastProcessedAt;
-    private decimal? _baselineGrams;
-    private decimal? _lastStableGrams;
 
     private bool _mealOpen;
     private DateTimeOffset _mealStartedAt;
     private decimal _mealStartGrams;
+    private decimal _mealLowestGrams;
     private DateTimeOffset _lastDropAt;
 
     public MealDetector(string deviceId, DetectionThresholds? thresholds = null)
@@ -62,100 +63,123 @@ public sealed class MealDetector
             return [];
         }
 
-        if (_baselineGrams is null)
-        {
-            AcceptStableBaseline(reading);
-            return [];
-        }
+        AddToWindow(reading);
 
         return _mealOpen ? ProcessDuringMeal(reading) : ProcessIdle(reading);
     }
 
     private IReadOnlyList<FeedingEvent> ProcessIdle(WeightReading reading)
     {
-        var baseline = _baselineGrams!.Value;
-        var drop = baseline - reading.WeightGrams;
-        var increase = reading.WeightGrams - baseline;
-
-        if (drop >= _thresholds.MealMinDropGrams)
+        var highest = HighestInWindow();
+        if (highest.WeightGrams - reading.WeightGrams >= _thresholds.MealMinDropGrams)
         {
-            OpenMeal(reading, baseline);
+            OpenMeal(reading, highest);
             return [];
         }
 
-        if (increase >= _thresholds.RefillMinIncreaseGrams)
+        var lowest = LowestWeightInWindow();
+        var addedGrams = reading.WeightGrams - lowest;
+        if (addedGrams >= _thresholds.RefillMinIncreaseGrams)
         {
-            AcceptStableBaseline(reading);
-            return [new FeedingEvent.Refill(reading.Timestamp, increase)];
+            ResetWindowTo(reading);
+            return [new FeedingEvent.Refill(reading.Timestamp, addedGrams)];
         }
 
-        AcceptStableBaseline(reading);
         return [];
     }
 
     private IReadOnlyList<FeedingEvent> ProcessDuringMeal(WeightReading reading)
     {
-        var currentWeight = _lastStableGrams!.Value;
-        var increase = reading.WeightGrams - currentWeight;
-
-        if (increase >= _thresholds.RefillMinIncreaseGrams)
+        var lowestInWindow = LowestWeightInWindow();
+        var addedGrams = reading.WeightGrams - lowestInWindow;
+        if (addedGrams >= _thresholds.RefillMinIncreaseGrams)
         {
-            var meal = CloseMeal(endedAt: reading.Timestamp, endWeightGrams: currentWeight);
-            AcceptStableBaseline(reading);
+            var meal = CloseMeal(reading.Timestamp);
+            ResetWindowTo(reading);
             return
             [
                 meal,
-                new FeedingEvent.Refill(reading.Timestamp, increase)
+                new FeedingEvent.Refill(reading.Timestamp, addedGrams)
             ];
         }
 
-        if (reading.WeightGrams < currentWeight)
+        if (_mealLowestGrams - reading.WeightGrams >= _thresholds.NoiseGrams)
         {
+            _mealLowestGrams = reading.WeightGrams;
             _lastDropAt = reading.Timestamp;
-            RememberStable(reading);
             return [];
         }
 
-        var elapsed = reading.Timestamp - _lastDropAt;
-        var difference = Math.Abs(reading.WeightGrams - currentWeight);
-        if (elapsed >= TimeSpan.FromSeconds(_thresholds.MealEndStableSeconds)
-            && difference < _thresholds.DeviceMinChangeGrams)
+        if (reading.Timestamp - _lastDropAt >= TimeSpan.FromSeconds(_thresholds.WindowSeconds))
         {
-            var meal = CloseMeal(endedAt: reading.Timestamp, endWeightGrams: reading.WeightGrams);
-            AcceptStableBaseline(reading);
+            var meal = CloseMeal(reading.Timestamp);
+            ResetWindowTo(reading);
             return [meal];
         }
 
-        RememberStable(reading);
         return [];
     }
 
-    private void OpenMeal(WeightReading reading, decimal startGrams)
+    private void OpenMeal(WeightReading reading, StableSample highest)
     {
         _mealOpen = true;
-        _mealStartedAt = reading.Timestamp;
-        _mealStartGrams = startGrams;
+        _mealStartedAt = highest.Timestamp;
+        _mealStartGrams = highest.WeightGrams;
+        _mealLowestGrams = reading.WeightGrams;
         _lastDropAt = reading.Timestamp;
-        RememberStable(reading);
     }
 
-    private FeedingEvent.Meal CloseMeal(DateTimeOffset endedAt, decimal endWeightGrams)
+    private FeedingEvent.Meal CloseMeal(DateTimeOffset endedAt)
     {
         _mealOpen = false;
         return new FeedingEvent.Meal(
             _mealStartedAt,
             endedAt,
-            _mealStartGrams - endWeightGrams);
+            _mealStartGrams - _mealLowestGrams);
     }
 
-    private void AcceptStableBaseline(WeightReading reading)
+    private void AddToWindow(WeightReading reading)
     {
-        _baselineGrams = reading.WeightGrams;
-        RememberStable(reading);
+        var windowStart = reading.Timestamp - TimeSpan.FromSeconds(_thresholds.WindowSeconds);
+        _window.RemoveAll(sample => sample.Timestamp < windowStart);
+        _window.Add(new StableSample(reading.Timestamp, reading.WeightGrams));
     }
 
-    private void RememberStable(WeightReading reading)
+    private void ResetWindowTo(WeightReading reading)
     {
-        _lastStableGrams = reading.WeightGrams;
+        _window.Clear();
+        _window.Add(new StableSample(reading.Timestamp, reading.WeightGrams));
     }
+
+    private StableSample HighestInWindow()
+    {
+        var highest = _window[0];
+        for (var i = 1; i < _window.Count; i++)
+        {
+            var sample = _window[i];
+            if (sample.WeightGrams > highest.WeightGrams
+                || (sample.WeightGrams == highest.WeightGrams && sample.Timestamp >= highest.Timestamp))
+            {
+                highest = sample;
+            }
+        }
+
+        return highest;
+    }
+
+    private decimal LowestWeightInWindow()
+    {
+        var lowest = _window[0].WeightGrams;
+        for (var i = 1; i < _window.Count; i++)
+        {
+            if (_window[i].WeightGrams < lowest)
+            {
+                lowest = _window[i].WeightGrams;
+            }
+        }
+
+        return lowest;
+    }
+
+    private readonly record struct StableSample(DateTimeOffset Timestamp, decimal WeightGrams);
 }
