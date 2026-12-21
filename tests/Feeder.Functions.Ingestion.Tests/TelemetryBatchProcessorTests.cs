@@ -4,7 +4,6 @@ using Feeder.Application.Ingestion;
 using Feeder.Domain.Entities;
 using Feeder.Domain.Events;
 using Feeder.Domain.Services;
-using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace Feeder.Functions.Ingestion.Tests;
@@ -85,7 +84,7 @@ public sealed class TelemetryBatchProcessorTests
             Processor = new TelemetryBatchProcessor(
                 new TelemetryEventMapper(),
                 new ProcessTelemetryBatch(DetectorStates, Readings, FeedingEvents, UnitOfWork),
-                NullLogger<TelemetryBatchProcessor>.Instance);
+                new EnabledLogger<TelemetryBatchProcessor>());
         }
 
         public IDetectorStateRepository DetectorStates { get; } = Substitute.For<IDetectorStateRepository>();

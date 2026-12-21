@@ -163,8 +163,14 @@ public sealed class TelemetryEventMapper
 
             if (data.ValueKind == JsonValueKind.String)
             {
-                payloadJson = data.GetString() ?? string.Empty;
-                return payloadJson.Length > 0;
+                var text = data.GetString();
+                if (string.IsNullOrEmpty(text))
+                {
+                    return false;
+                }
+
+                payloadJson = text;
+                return true;
             }
 
             error = "CloudEvent data is not a JSON object or string.";
@@ -241,10 +247,20 @@ public sealed class TelemetryEventMapper
         return SubjectKind.Skipped;
     }
 
-    private static bool LooksLikeTelemetrySubject(string[] parts) =>
-        parts.Length > 0
-        && (parts[^1] == "telemetry"
-            || (parts[0] == "feeder" && Array.IndexOf(parts, "telemetry") >= 0));
+    private static bool LooksLikeTelemetrySubject(string[] parts)
+    {
+        if (parts.Length == 0)
+        {
+            return false;
+        }
+
+        if (parts[^1] == "telemetry")
+        {
+            return true;
+        }
+
+        return parts[0] == "feeder" && Array.IndexOf(parts, "telemetry") >= 0;
+    }
 
     private static bool TryReadInt64(JsonElement payload, string name, out long value)
     {

@@ -45,20 +45,28 @@ public sealed class TelemetryBatchProcessor
                     readings.Add(mapped.Reading!);
                     break;
                 case TelemetryMapOutcome.Skipped:
-                    _logger.LogDebug(
-                        "Skipped non-telemetry Event Hubs event with sequence number {SequenceNumber}.",
-                        eventData.SequenceNumber);
+                    if (_logger.IsEnabled(LogLevel.Debug))
+                    {
+                        _logger.LogDebug(
+                            "Skipped non-telemetry Event Hubs event with sequence number {SequenceNumber}.",
+                            eventData.SequenceNumber);
+                    }
+
                     break;
                 default:
                     invalidCount++;
-                    _logger.LogWarning(
-                        "Skipped invalid Event Hubs event with sequence number {SequenceNumber}.",
-                        eventData.SequenceNumber);
+                    if (_logger.IsEnabled(LogLevel.Warning))
+                    {
+                        _logger.LogWarning(
+                            "Skipped invalid Event Hubs event with sequence number {SequenceNumber}.",
+                            eventData.SequenceNumber);
+                    }
+
                     break;
             }
         }
 
-        if (invalidCount > 0)
+        if (invalidCount > 0 && _logger.IsEnabled(LogLevel.Warning))
         {
             _logger.LogWarning(
                 "Skipped {InvalidCount} invalid events in the Event Hubs batch.",
