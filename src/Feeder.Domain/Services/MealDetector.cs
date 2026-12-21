@@ -37,6 +37,54 @@ public sealed class MealDetector
     public DetectionThresholds Thresholds => _thresholds;
 
     /// <summary>
+    /// Copies the window, open-meal fields, and last processed timestamp.
+    /// </summary>
+    public DetectorSnapshot ToSnapshot()
+    {
+        var window = new DetectorWindowSample[_window.Count];
+        for (var i = 0; i < _window.Count; i++)
+        {
+            var sample = _window[i];
+            window[i] = new DetectorWindowSample(sample.Timestamp, sample.WeightGrams);
+        }
+
+        return new DetectorSnapshot(
+            window,
+            _mealOpen,
+            _mealStartedAt,
+            _mealStartGrams,
+            _mealLowestGrams,
+            _lastDropAt,
+            _lastProcessedAt);
+    }
+
+    /// <summary>
+    /// Rebuilds a detector for <paramref name="deviceId"/> from a snapshot taken earlier.
+    /// </summary>
+    public static MealDetector FromSnapshot(
+        string deviceId,
+        DetectorSnapshot snapshot,
+        DetectionThresholds? thresholds = null)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(snapshot.Window);
+
+        var detector = new MealDetector(deviceId, thresholds);
+        foreach (var sample in snapshot.Window)
+        {
+            detector._window.Add(new StableSample(sample.Timestamp, sample.WeightGrams));
+        }
+
+        detector._mealOpen = snapshot.MealOpen;
+        detector._mealStartedAt = snapshot.MealStartedAt;
+        detector._mealStartGrams = snapshot.MealStartGrams;
+        detector._mealLowestGrams = snapshot.MealLowestGrams;
+        detector._lastDropAt = snapshot.LastDropAt;
+        detector._lastProcessedAt = snapshot.LastProcessedAt;
+        return detector;
+    }
+
+    /// <summary>
     /// Applies one reading. Unstable readings are ignored after device and order checks.
     /// Returns zero, one, or two events (a meal closed by a refill, then the refill).
     /// </summary>

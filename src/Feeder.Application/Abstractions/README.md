@@ -2,11 +2,14 @@
 
 Ports (interfaces) for Infrastructure to implement. Planned:
 
-- `IReadingRepository`
+- `IDetectorStateRepository` — load and save detector snapshot plus `LastReadingAt` per device
+- `IReadingRepository` — store a reading with `EnqueuedAt` and `IsClockSuspect`
+- `IFeedingEventRepository` — store a meal or refill
+- `IUnitOfWork` — commit one device's writes together
 - `IMealRepository`
 - `IDeviceRepository`
 - `ITareRequestRepository`
 - `ITareCommandPublisher`
 - `IClock`
 
-No interfaces yet.
+Concurrency (`RowVersion`) is an Infrastructure detail and is not modeled here.

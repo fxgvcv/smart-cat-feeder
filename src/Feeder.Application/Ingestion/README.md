@@ -2,10 +2,10 @@
 
 Ingestion use cases. Planned:
 
-- `ProcessTelemetryBatch` — validate contract, detect meals/refills, persist
+- `ProcessTelemetryBatch` — per device: skip redelivery, flag clock-suspect readings, detect meals/refills, persist snapshot and events in one unit of work
 - `ProcessDeviceStatus` — update online/offline (status every 5 min; offline after 2 missed / 10 min or Last Will)
 - `HandleTareResult` — process `cmd/tare/result` arriving through ingestion
 
 Flow: Event Hubs → ingestion Function → these use cases → repositories.
 
-No classes yet.
+`ProcessDeviceStatus` and `HandleTareResult` are not implemented yet.

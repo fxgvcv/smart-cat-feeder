@@ -1,5 +1,5 @@
 # Feeder.Application.Tests
 
-Use-case tests with fakes of the ports (`Abstractions`).
+Use-case tests with NSubstitute fakes of the ports (`Abstractions`).
 
-No tests yet.
+Uses xUnit v3 and `Assert` only.

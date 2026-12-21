@@ -57,5 +57,5 @@ Device status (offline) is not implemented in this layer yet:
 |---|---|
 | `Entities/` | `WeightReading` |
 | `ValueObjects/` | Planned: `DeviceId`, `Weight`, `RequestId` |
-| `Services/` | `MealDetector`, `DetectionThresholds` |
+| `Services/` | `MealDetector`, `DetectorSnapshot`, `DetectionThresholds` |
 | `Events/` | `FeedingEvent` (`Meal`, `Refill`) |
