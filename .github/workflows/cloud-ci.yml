@@ -36,6 +36,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -58,12 +60,16 @@ jobs:
 
   sonar:
     name: SonarQube Cloud
+    # Free-plan branch analysis covers only the project main branch, trunk/cloud.
+    # Skip push to main; pull requests and trunk/cloud pushes still analyze.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/trunk/cloud'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -94,7 +100,7 @@ jobs:
             /k:"${SONAR_PROJECT_KEY}" \
             /d:sonar.token="${SONAR_TOKEN}" \
             /d:sonar.host.url="https://sonarcloud.io" \
-            /d:sonar.cs.vscoveragexml.reportsPaths="TestResults/Feeder.Domain.Tests/net10.0_x64/coverage.xml,TestResults/Feeder.Application.Tests/net10.0_x64/coverage.xml,TestResults/Feeder.Infrastructure.IntegrationTests/net10.0_x64/coverage.xml,TestResults/Feeder.Architecture.Tests/net10.0_x64/coverage.xml" \
+            /d:sonar.cs.vscoveragexml.reportsPaths="TestResults/**/coverage.xml" \
             /d:sonar.qualitygate.wait=true
 
       - name: Build
@@ -125,6 +131,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -156,6 +164,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Snyk
         uses: snyk/actions/setup@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
