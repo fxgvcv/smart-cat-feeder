@@ -1,0 +1,109 @@
+# Local development
+
+Run the ingestion path on a developer machine:
+
+MQTT client → local Event Grid → Event Hubs emulator → Ingestion Function (`func start`) → SQL Server.
+
+Integration tests still use Testcontainers (ADR 007). This environment is for manual local runs.
+
+## Prerequisites
+
+- Docker Engine and Docker Compose
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [Azure Functions Core Tools](https://learn.microsoft.com/azure/azure-functions/functions-run-local) (`func`)
+- EF Core tools: `dotnet tool install --global dotnet-ef`
+
+## 1. Create `local/.env`
+
+SQL Server needs an `sa` password. The password stays in `local/.env`, which is gitignored. The committed example uses a placeholder only:
+
+```bash
+cp local/.env.example local/.env
+```
+
+Edit `local/.env` and replace `<password>` with a password that meets SQL Server complexity rules (upper case, lower case, digit, and symbol). Do not commit that file.
+
+## 2. Start the local environment
+
+From the repository root:
+
+```bash
+docker compose -f local/docker-compose.yml --env-file local/.env up --build -d
+```
+
+This starts Azurite, the Event Hubs emulator (event hub `feeder-telemetry` with 4 partitions and consumer group `ingestion`), SQL Server, and the local Event Grid MQTT broker on port 1883.
+
+Wait until SQL Server is healthy:
+
+```bash
+docker compose -f local/docker-compose.yml --env-file local/.env ps
+```
+
+## 3. Apply EF migrations
+
+Replace `<password>` with the same value as `MSSQL_SA_PASSWORD` in `local/.env`:
+
+```bash
+export FEEDER_SQL_CONNECTION_STRING="Server=127.0.0.1,1433;Database=Feeder;User Id=sa;Password=<password>;TrustServerCertificate=True;Encrypt=True"
+dotnet ef database update --project src/Feeder.Infrastructure --startup-project src/Feeder.Infrastructure
+```
+
+## 4. Start the Ingestion Function
+
+Copy the example settings and put the same SQL password in `ConnectionStrings:FeederSql`:
+
+```bash
+cp src/Feeder.Functions.Ingestion/local.settings.json.example src/Feeder.Functions.Ingestion/local.settings.json
+```
+
+Edit `src/Feeder.Functions.Ingestion/local.settings.json` and replace `<password>`. Then:
+
+```bash
+cd src/Feeder.Functions.Ingestion
+func start
+```
+
+The Function reads the Event Hubs emulator through `EventHubConnection` and checkpoints to Azurite through `AzureWebJobsStorage=UseDevelopmentStorage=true`.
+
+In Azure the Function keeps identity-based settings (`EventHubConnection__fullyQualifiedNamespace` and SQL managed identity). Bicep configures those in Slice 6.
+
+## 5. Manual smoke test
+
+Publish one valid telemetry message as client `feeder-01`. Use a current UTC timestamp in milliseconds so the reading is stored. Example with `mosquitto_pub` in a container (from another terminal, repository root):
+
+```bash
+TS=$(python3 -c 'import time; print(int(time.time() * 1000))')
+docker run --rm --network host eclipse-mosquitto:2.0.21 \
+  mosquitto_pub -h 127.0.0.1 -p 1883 -i feeder-01 \
+  -t feeder/feeder-01/telemetry \
+  -m "{\"ts\":${TS},\"weight_g\":312.4,\"stable\":true,\"seq\":1024}"
+```
+
+Confirm one row in `Readings`. Replace `<password>` with the `sa` password:
+
+```bash
+docker compose -f local/docker-compose.yml --env-file local/.env exec sql \
+  /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P '<password>' -C -d Feeder \
+  -Q "SELECT DeviceId, Timestamp, WeightGrams, IsStable, Sequence, EnqueuedAt, IsClockSuspect FROM Readings;"
+```
+
+You should see `feeder-01` with `WeightGrams` `312.4` and `Sequence` `1024`.
+
+## What differs from the cloud
+
+| Local | Cloud |
+|---|---|
+| MQTTnet broker on port 1883, no TLS, no authentication | Event Grid MQTT on port 8883 with TLS and X.509 |
+| Topic space: client may publish any `feeder/{client id}/...` topic | Device topic spaces allow only telemetry, status, and `cmd/tare/result` for that client |
+| CloudEvent `source` is `local-event-grid` | CloudEvent `source` is the Event Grid namespace |
+| JSON object payloads go in CloudEvent `data` | MQTT v3 payloads are typically forwarded in `data_base64` |
+| Event hub `feeder-telemetry` has 4 partitions | Bicep default partition count is 2 |
+| Function uses the emulator connection string and a SQL password | Function uses managed identity; Slice 6 Bicep sets those app settings |
+
+The emulator connection string (`SharedAccessKey=SAS_KEY_VALUE`, `UseDevelopmentEmulator=true`) is Microsoft's fixed, public development value. It is not a secret.
+
+## Stop
+
+```bash
+docker compose -f local/docker-compose.yml --env-file local/.env down
+```
