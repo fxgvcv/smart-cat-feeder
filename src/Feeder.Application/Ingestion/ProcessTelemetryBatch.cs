@@ -65,6 +65,7 @@ public sealed class ProcessTelemetryBatch
             .ToList();
 
         var tolerance = TimeSpan.FromSeconds(_options.ClockSkewToleranceSeconds);
+        var storedAnyReading = false;
 
         foreach (var incoming in ordered)
         {
@@ -76,6 +77,7 @@ public sealed class ProcessTelemetryBatch
 
             var isClockSuspect = IsClockSuspect(reading.Timestamp, incoming.EnqueuedAt, tolerance);
             _readings.Add(reading, incoming.EnqueuedAt, isClockSuspect);
+            storedAnyReading = true;
 
             if (isClockSuspect)
             {
@@ -89,6 +91,11 @@ public sealed class ProcessTelemetryBatch
             }
 
             lastReadingAt = reading.Timestamp;
+        }
+
+        if (!storedAnyReading)
+        {
+            return;
         }
 
         _detectorStates.Save(deviceId, detector.ToSnapshot(), lastReadingAt);

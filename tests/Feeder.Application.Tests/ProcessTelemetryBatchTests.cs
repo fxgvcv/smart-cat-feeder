@@ -97,14 +97,11 @@ public sealed class ProcessTelemetryBatchTests
 
         Assert.Empty(harness.StoredReadings);
         Assert.Empty(harness.StoredEvents);
-        var saved = Assert.Single(harness.SavedStates);
-        Assert.Equal(existing.LastReadingAt, saved.State.LastReadingAt);
-        Assert.Equal(existing.Snapshot.MealOpen, saved.State.Snapshot.MealOpen);
-        Assert.Equal(existing.Snapshot.LastProcessedAt, saved.State.Snapshot.LastProcessedAt);
-        Assert.Equal(existing.Snapshot.MealLowestGrams, saved.State.Snapshot.MealLowestGrams);
-        Assert.Equal(
-            existing.Snapshot.Window.ToArray(),
-            saved.State.Snapshot.Window.ToArray());
+        harness.DetectorStates.DidNotReceive().Save(
+            Arg.Any<string>(),
+            Arg.Any<DetectorSnapshot>(),
+            Arg.Any<DateTimeOffset?>());
+        await harness.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
