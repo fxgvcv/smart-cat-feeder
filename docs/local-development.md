@@ -23,6 +23,8 @@ cp local/.env.example local/.env
 
 Edit `local/.env` and replace `<password>` with a password that meets SQL Server complexity rules (upper case, lower case, digit, and symbol). Do not commit that file.
 
+The repository root `.cursorignore` lists `.env`, `**/.env`, `local.settings.json`, and `**/secrets.h` so Cursor AI tools do not read those local secret files.
+
 ## 2. Start the local environment
 
 From the repository root:
