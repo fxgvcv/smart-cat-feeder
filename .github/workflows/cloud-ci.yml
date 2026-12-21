@@ -173,7 +173,9 @@ jobs:
             exit 1
           fi
           az bicep install
-          out="${RUNNER_TEMP}/snyk-arm"
+          # Snyk rejects scan paths outside the working directory, so keep the
+          # compiled ARM JSON under the workspace. tmp/ is gitignored.
+          out="${GITHUB_WORKSPACE}/tmp/snyk-arm"
           mkdir -p "${out}"
           while IFS= read -r -d '' file; do
             rel="${file#infra/}"
@@ -195,4 +197,4 @@ jobs:
             echo "SNYK_TOKEN must be configured."
             exit 1
           fi
-          snyk iac test "${RUNNER_TEMP}/snyk-arm" --severity-threshold=high
+          snyk iac test tmp/snyk-arm --severity-threshold=high
