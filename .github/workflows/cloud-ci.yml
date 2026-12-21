@@ -3,15 +3,6 @@ name: Cloud CI
 on:
   pull_request:
     branches: [trunk/cloud, main]
-    paths:
-      - "src/**"
-      - "tests/**"
-      - "tools/**"
-      - "infra/**"
-      - "Directory.*.props"
-      - "global.json"
-      - "*.sln"
-      - ".github/workflows/cloud-ci.yml"
   push:
     branches: [trunk/cloud, main]
     paths:
