@@ -15,7 +15,7 @@ public sealed record StatusPayload(
     long? LastTareTs = null,
     bool? TimeSynced = null)
 {
-    public const string FirmwareVersion = "0.1.0";
+    public const string FirmwareVersion = "0.1.0+sim";
     public const decimal DefaultCalFactor = -7050.0m;
     public const int FakeRssi = -61;
 

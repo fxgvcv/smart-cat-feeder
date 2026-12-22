@@ -15,7 +15,7 @@ public static partial class TelemetryEventMapper
     private const decimal MinWeightGrams = -500m;
     private const decimal MaxWeightGrams = 6000m;
 
-    [GeneratedRegex(@"^\d+\.\d+\.\d+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
     private static partial Regex FirmwareSemver();
 
     /// <summary>
