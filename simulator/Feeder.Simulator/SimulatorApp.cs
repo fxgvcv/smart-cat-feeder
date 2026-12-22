@@ -58,11 +58,19 @@ public static class SimulatorApp
             timeProvider,
             TimeSpan.FromSeconds(options.ClockOffsetSeconds),
             options.Speed,
+            options.CrashAfterSeconds is { } crash ? TimeSpan.FromSeconds(crash) : null,
+            options.FreezeAfterSeconds is { } freeze ? TimeSpan.FromSeconds(freeze) : null,
             output);
+
+        var failureMode = options.CrashAfterSeconds is { } crashSeconds
+            ? $", crash-after={crashSeconds}s"
+            : options.FreezeAfterSeconds is { } freezeSeconds
+                ? $", freeze-after={freezeSeconds}s"
+                : string.Empty;
 
         await output.WriteLineAsync(
             $"Starting scenario '{scenario.Name}' as {options.DeviceId} → {options.Host}:{options.Port} " +
-            $"(speed={options.Speed}, heartbeat={options.HeartbeatSeconds}s, clock-offset={options.ClockOffsetSeconds}s)")
+            $"(speed={options.Speed}, heartbeat={options.HeartbeatSeconds}s, clock-offset={options.ClockOffsetSeconds}s{failureMode})")
             .ConfigureAwait(false);
         await output.WriteLineAsync(
             "Timestamps use the real clock (+ optional offset). Speed shortens wall waits only; " +

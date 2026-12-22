@@ -29,10 +29,14 @@ dotnet run --project simulator/Feeder.Simulator -- \
 | `--heartbeat-seconds` | `300` | Telemetry and status heartbeat |
 | `--clock-offset-seconds` | `0` | Added to real UTC for `ts` (faulty-clock demos) |
 | `--noise` | off | Optional ±0.3 g noise on stable samples |
+| `--crash-after-seconds` | off | After S wall seconds, drop MQTT without DISCONNECT (Last Will) |
+| `--freeze-after-seconds` | off | After S wall seconds, stop publishes but keep MQTT (no Last Will) |
+
+Use only one of `--crash-after-seconds` or `--freeze-after-seconds`. Both apply to any scenario. When set, the session stays open past the scenario timeline until the mode fires (freeze then holds until Ctrl+C).
 
 Each publish is printed. At the end the simulator prints what the cloud should have recorded.
 
-See [`docs/local-development.md`](../docs/local-development.md) for end-to-end meal, accelerated, and faulty-clock walks.
+See [`docs/local-development.md`](../docs/local-development.md) for end-to-end meal, accelerated, faulty-clock, and device presence walks.
 
 ## Layout
 

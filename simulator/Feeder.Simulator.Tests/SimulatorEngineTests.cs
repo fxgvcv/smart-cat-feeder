@@ -89,6 +89,97 @@ public sealed class SimulatorEngineTests
             System.Text.Encoding.UTF8.GetString(options.WillPayload));
     }
 
+    [Fact]
+    public async Task Crash_after_seconds_closes_without_disconnect()
+    {
+        var time = new FakeTimeProvider(Start);
+        var mqtt = new RecordingMqttClient();
+        var scenario = new ScenarioDefinition(
+            "short",
+            [new WeightSegment(0, 30, 300.0m)],
+            "test");
+        var engine = new SimulatorEngine(
+            scenario,
+            new DeviceEmulator(Start, TimeSpan.FromSeconds(5)),
+            new SensorModel(noise: false),
+            mqtt,
+            time,
+            TimeSpan.Zero,
+            speed: 1,
+            crashAfter: TimeSpan.FromSeconds(3));
+
+        var run = engine.RunAsync(TestContext.Current.CancellationToken);
+        for (var i = 0; i < 20 && !run.IsCompleted; i++)
+        {
+            time.Advance(TimeSpan.FromSeconds(1));
+            await Task.Yield();
+        }
+
+        await run;
+        Assert.True(mqtt.AbruptlyClosed);
+        Assert.False(mqtt.GracefulDisconnect);
+        Assert.True(mqtt.Status.Count >= 1);
+        Assert.True(mqtt.Telemetry.Count >= 1);
+        var publishesAfterConnect = mqtt.Status.Count + mqtt.Telemetry.Count;
+        // Connect status + samples for ~3s of wall time at speed 1, then stop.
+        Assert.True(publishesAfterConnect < 20, $"expected early stop, saw {publishesAfterConnect} publishes");
+    }
+
+    [Fact]
+    public async Task Freeze_after_seconds_stops_publishing_but_does_not_disconnect()
+    {
+        var time = new FakeTimeProvider(Start);
+        var mqtt = new RecordingMqttClient();
+        var scenario = new ScenarioDefinition(
+            "short",
+            [new WeightSegment(0, 20, 300.0m)],
+            "test");
+        using var cts = new CancellationTokenSource();
+        var engine = new SimulatorEngine(
+            scenario,
+            new DeviceEmulator(Start, TimeSpan.FromSeconds(2)),
+            new SensorModel(noise: false),
+            mqtt,
+            time,
+            TimeSpan.Zero,
+            speed: 1,
+            freezeAfter: TimeSpan.FromSeconds(4));
+
+        var run = engine.RunAsync(cts.Token);
+        for (var i = 0; i < 12 && !run.IsCompleted; i++)
+        {
+            time.Advance(TimeSpan.FromSeconds(1));
+            await Task.Yield();
+        }
+
+        var statusAtFreeze = mqtt.Status.Count;
+        var telemetryAtFreeze = mqtt.Telemetry.Count;
+        Assert.True(statusAtFreeze >= 1);
+        Assert.True(telemetryAtFreeze >= 1);
+
+        for (var i = 0; i < 10; i++)
+        {
+            time.Advance(TimeSpan.FromSeconds(1));
+            await Task.Yield();
+        }
+
+        Assert.Equal(statusAtFreeze, mqtt.Status.Count);
+        Assert.Equal(telemetryAtFreeze, mqtt.Telemetry.Count);
+        Assert.False(mqtt.AbruptlyClosed);
+        Assert.False(mqtt.GracefulDisconnect);
+        Assert.True(mqtt.Connected);
+
+        await cts.CancelAsync();
+        try
+        {
+            await run;
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected once freeze hold is cancelled.
+        }
+    }
+
     private static async Task<IReadOnlyList<TelemetryPayload>> RunMealCaptureAsync(int speed, int heartbeatHours)
     {
         var time = new FakeTimeProvider(Start);
@@ -128,11 +219,23 @@ public sealed class SimulatorEngineTests
 
     private sealed class RecordingMqttClient : IMqttDeviceClient
     {
+        public bool Connected { get; private set; }
+
+        public bool AbruptlyClosed { get; private set; }
+
+        public bool GracefulDisconnect { get; private set; }
+
         public List<TelemetryPayload> Telemetry { get; } = [];
 
         public List<StatusPayload> Status { get; } = [];
 
-        public Task ConnectAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public bool IsConnected => Connected && !AbruptlyClosed;
+
+        public Task ConnectAsync(CancellationToken cancellationToken = default)
+        {
+            Connected = true;
+            return Task.CompletedTask;
+        }
 
         public Task PublishTelemetryAsync(TelemetryPayload payload, CancellationToken cancellationToken = default)
         {
@@ -146,6 +249,22 @@ public sealed class SimulatorEngineTests
             return Task.CompletedTask;
         }
 
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public Task AbruptCloseAsync(CancellationToken cancellationToken = default)
+        {
+            AbruptlyClosed = true;
+            Connected = false;
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            if (!AbruptlyClosed && Connected)
+            {
+                GracefulDisconnect = true;
+            }
+
+            Connected = false;
+            return ValueTask.CompletedTask;
+        }
     }
 }

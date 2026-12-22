@@ -7,9 +7,16 @@ namespace Feeder.Simulator.Mqtt;
 /// </summary>
 public interface IMqttDeviceClient : IAsyncDisposable
 {
+    bool IsConnected { get; }
+
     Task ConnectAsync(CancellationToken cancellationToken = default);
 
     Task PublishTelemetryAsync(TelemetryPayload payload, CancellationToken cancellationToken = default);
 
     Task PublishStatusAsync(StatusPayload payload, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Closes the TCP session without sending MQTT DISCONNECT so the broker publishes Last Will.
+    /// </summary>
+    Task AbruptCloseAsync(CancellationToken cancellationToken = default);
 }

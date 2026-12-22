@@ -72,6 +72,27 @@ public sealed class MqttDeviceClientTests
     }
 
     [Fact]
+    public async Task Abrupt_close_disposes_without_disconnect()
+    {
+        var client = Substitute.For<IMqttClient>();
+        client.IsConnected.Returns(true);
+        var device = new MqttDeviceClient(client, "feeder-01", "127.0.0.1", 1883, ownsClient: true);
+
+        await device.AbruptCloseAsync(TestContext.Current.CancellationToken);
+
+        await client.DidNotReceive().DisconnectAsync(
+            Arg.Any<MqttClientDisconnectOptions>(),
+            Arg.Any<CancellationToken>());
+        client.Received(1).Dispose();
+        Assert.False(device.IsConnected);
+
+        await device.DisposeAsync();
+        await client.DidNotReceive().DisconnectAsync(
+            Arg.Any<MqttClientDisconnectOptions>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Dispose_skips_dispose_when_client_is_not_owned()
     {
         var client = Substitute.For<IMqttClient>();
