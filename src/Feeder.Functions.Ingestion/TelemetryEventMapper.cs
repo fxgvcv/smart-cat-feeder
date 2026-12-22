@@ -10,13 +10,13 @@ namespace Feeder.Functions.Ingestion;
 /// Maps Event Grid MQTT CloudEvents to telemetry readings or device status.
 /// Unknown JSON fields are ignored. Invalid events never throw.
 /// </summary>
-public static class TelemetryEventMapper
+public static partial class TelemetryEventMapper
 {
     private const decimal MinWeightGrams = -500m;
     private const decimal MaxWeightGrams = 6000m;
-    private static readonly Regex FirmwareSemver = new(
-        @"^\d+\.\d+\.\d+",
-        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    [GeneratedRegex(@"^\d+\.\d+\.\d+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    private static partial Regex FirmwareSemver();
 
     /// <summary>
     /// Maps one CloudEvent body. <paramref name="enqueuedAt"/> is the Event Hubs enqueue time.
@@ -235,7 +235,7 @@ public static class TelemetryEventMapper
         }
 
         var firmware = firmwareElement.GetString();
-        if (string.IsNullOrEmpty(firmware) || !FirmwareSemver.IsMatch(firmware))
+        if (string.IsNullOrEmpty(firmware) || !FirmwareSemver().IsMatch(firmware))
         {
             return TelemetryMapResult.Invalid("Field fw is missing or not a semver string.");
         }
