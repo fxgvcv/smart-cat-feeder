@@ -7,6 +7,7 @@ namespace Feeder.Simulator.Simulation;
 /// <summary>
 /// Drives scenario sampling with a real <see cref="TimeProvider"/>. Never invents timestamps.
 /// Speed only shortens wall waits and raises sample rate (N samples per wall second at --speed N).
+/// Optional crash/freeze modes use wall-clock seconds from connect.
 /// </summary>
 public sealed class SimulatorEngine
 {
@@ -17,6 +18,8 @@ public sealed class SimulatorEngine
     private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _clockOffset;
     private readonly int _speed;
+    private readonly TimeSpan? _crashAfter;
+    private readonly TimeSpan? _freezeAfter;
     private readonly TextWriter _output;
 
     public SimulatorEngine(
@@ -27,6 +30,8 @@ public sealed class SimulatorEngine
         TimeProvider timeProvider,
         TimeSpan clockOffset,
         int speed,
+        TimeSpan? crashAfter = null,
+        TimeSpan? freezeAfter = null,
         TextWriter? output = null)
     {
         ArgumentNullException.ThrowIfNull(scenario);
@@ -40,6 +45,21 @@ public sealed class SimulatorEngine
             throw new ArgumentOutOfRangeException(nameof(speed));
         }
 
+        if (crashAfter is { } crash && crash <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(crashAfter));
+        }
+
+        if (freezeAfter is { } freeze && freeze <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(freezeAfter));
+        }
+
+        if (crashAfter is not null && freezeAfter is not null)
+        {
+            throw new ArgumentException("Only one of crashAfter or freezeAfter may be set.");
+        }
+
         _scenario = scenario;
         _emulator = emulator;
         _sensor = sensor;
@@ -47,6 +67,8 @@ public sealed class SimulatorEngine
         _timeProvider = timeProvider;
         _clockOffset = clockOffset;
         _speed = speed;
+        _crashAfter = crashAfter;
+        _freezeAfter = freezeAfter;
         _output = output ?? TextWriter.Null;
     }
 
@@ -55,6 +77,7 @@ public sealed class SimulatorEngine
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
         await _mqtt.ConnectAsync(cancellationToken).ConfigureAwait(false);
+        var connectedAt = _timeProvider.GetUtcNow();
 
         var bootTs = Now();
         var connectStatus = _emulator.CreateConnectStatus(bootTs);
@@ -64,34 +87,89 @@ public sealed class SimulatorEngine
         var published = new List<TelemetryPayload>();
         var sampleInterval = TimeSpan.FromSeconds(1.0 / _speed);
         var nextSampleAt = _timeProvider.GetUtcNow();
+        var frozen = false;
+        var scenarioSecond = 0;
+        var holdAfterScenario = _crashAfter is not null || _freezeAfter is not null;
 
-        for (var scenarioSecond = 0; scenarioSecond < _scenario.DurationSeconds; scenarioSecond++)
+        while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var delay = nextSampleAt - _timeProvider.GetUtcNow();
-            if (delay > TimeSpan.Zero)
+            var elapsed = _timeProvider.GetUtcNow() - connectedAt;
+            if (_crashAfter is { } crashAfter && elapsed >= crashAfter)
             {
-                await Task.Delay(delay, _timeProvider, cancellationToken).ConfigureAwait(false);
+                await _mqtt.AbruptCloseAsync(cancellationToken).ConfigureAwait(false);
+                _output.WriteLine(
+                    $"Crash mode: dropped MQTT after {crashAfter.TotalSeconds:0}s without DISCONNECT (Last Will expected).");
+                PublishedTelemetry = published;
+                return;
+            }
+
+            if (!frozen && _freezeAfter is { } freezeAfter && elapsed >= freezeAfter)
+            {
+                frozen = true;
+                _output.WriteLine(
+                    $"Freeze mode: stopped telemetry/status after {freezeAfter.TotalSeconds:0}s; MQTT stay-alive continues.");
+            }
+
+            if (scenarioSecond >= _scenario.DurationSeconds)
+            {
+                if (!holdAfterScenario || (frozen && _crashAfter is null))
+                {
+                    // No failure mode, or already frozen: finish scenario (freeze keeps process alive below).
+                    if (!holdAfterScenario)
+                    {
+                        break;
+                    }
+
+                    // Frozen: keep the session open until cancelled so keep-alive continues.
+                    var delay = nextSampleAt - _timeProvider.GetUtcNow();
+                    if (delay > TimeSpan.Zero)
+                    {
+                        await Task.Delay(delay, _timeProvider, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    nextSampleAt += sampleInterval;
+                    continue;
+                }
+
+                // Crash still pending: keep heartbeats with the last segment weight until crash fires.
+            }
+
+            var delayToSample = nextSampleAt - _timeProvider.GetUtcNow();
+            if (delayToSample > TimeSpan.Zero)
+            {
+                await Task.Delay(delayToSample, _timeProvider, cancellationToken).ConfigureAwait(false);
             }
 
             nextSampleAt += sampleInterval;
 
-            var segment = _scenario.SegmentAt(scenarioSecond);
-            var measured = _sensor.Measure(segment, scenarioSecond);
+            var sampleSecond = scenarioSecond < _scenario.DurationSeconds
+                ? scenarioSecond
+                : _scenario.DurationSeconds - 1;
+            var segment = _scenario.SegmentAt(sampleSecond);
+            var measured = _sensor.Measure(segment, sampleSecond);
             var decision = _emulator.ProcessSample(Now(), measured.Grams);
 
-            if (decision.Status is { } status)
+            if (!frozen)
             {
-                await _mqtt.PublishStatusAsync(status, cancellationToken).ConfigureAwait(false);
-                WriteStatus(status);
+                if (decision.Status is { } status)
+                {
+                    await _mqtt.PublishStatusAsync(status, cancellationToken).ConfigureAwait(false);
+                    WriteStatus(status);
+                }
+
+                if (decision.Telemetry is { } telemetry)
+                {
+                    await _mqtt.PublishTelemetryAsync(telemetry, cancellationToken).ConfigureAwait(false);
+                    published.Add(telemetry);
+                    WriteTelemetry(telemetry);
+                }
             }
 
-            if (decision.Telemetry is { } telemetry)
+            if (scenarioSecond < _scenario.DurationSeconds)
             {
-                await _mqtt.PublishTelemetryAsync(telemetry, cancellationToken).ConfigureAwait(false);
-                published.Add(telemetry);
-                WriteTelemetry(telemetry);
+                scenarioSecond++;
             }
         }
 

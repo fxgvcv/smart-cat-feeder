@@ -81,6 +81,8 @@ public sealed class SimulatorAppTests
 
         public List<TelemetryPayload> Telemetry { get; } = [];
 
+        public bool IsConnected => Connected;
+
         public Task ConnectAsync(CancellationToken cancellationToken = default)
         {
             Connected = true;
@@ -96,11 +98,19 @@ public sealed class SimulatorAppTests
         public Task PublishStatusAsync(StatusPayload payload, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
+        public Task AbruptCloseAsync(CancellationToken cancellationToken = default)
+        {
+            Connected = false;
+            return Task.CompletedTask;
+        }
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class FailingMqttClient : IMqttDeviceClient
     {
+        public bool IsConnected => false;
+
         public Task ConnectAsync(CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("broker down");
 
@@ -109,6 +119,8 @@ public sealed class SimulatorAppTests
 
         public Task PublishStatusAsync(StatusPayload payload, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
+
+        public Task AbruptCloseAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

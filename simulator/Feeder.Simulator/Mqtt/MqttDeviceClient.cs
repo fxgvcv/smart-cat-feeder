@@ -15,6 +15,7 @@ public sealed class MqttDeviceClient : IMqttDeviceClient
     private readonly string _telemetryTopic;
     private readonly string _statusTopic;
     private readonly bool _ownsClient;
+    private bool _abruptlyClosed;
 
     public MqttDeviceClient(string deviceId, string host, int port)
         : this(new MqttClientFactory().CreateMqttClient(), deviceId, host, port, ownsClient: true)
@@ -33,6 +34,8 @@ public sealed class MqttDeviceClient : IMqttDeviceClient
         _statusTopic = $"feeder/{deviceId}/status";
         _options = BuildOptions(deviceId, host, port, _statusTopic);
     }
+
+    public bool IsConnected => !_abruptlyClosed && _client.IsConnected;
 
     public static MqttClientOptions BuildOptions(string deviceId, string host, int port, string? statusTopic = null)
     {
@@ -54,6 +57,8 @@ public sealed class MqttDeviceClient : IMqttDeviceClient
 
     public async Task ConnectAsync(CancellationToken cancellationToken = default)
     {
+        ObjectDisposedException.ThrowIf(_abruptlyClosed, this);
+
         if (_client.IsConnected)
         {
             return;
@@ -69,6 +74,7 @@ public sealed class MqttDeviceClient : IMqttDeviceClient
     public Task PublishTelemetryAsync(TelemetryPayload payload, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(payload);
+        ObjectDisposedException.ThrowIf(_abruptlyClosed, this);
         var message = new MqttApplicationMessageBuilder()
             .WithTopic(_telemetryTopic)
             .WithPayload(payload.ToContractJson())
@@ -81,6 +87,7 @@ public sealed class MqttDeviceClient : IMqttDeviceClient
     public Task PublishStatusAsync(StatusPayload payload, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(payload);
+        ObjectDisposedException.ThrowIf(_abruptlyClosed, this);
         var message = new MqttApplicationMessageBuilder()
             .WithTopic(_statusTopic)
             .WithPayload(payload.ToContractJson())
@@ -90,8 +97,27 @@ public sealed class MqttDeviceClient : IMqttDeviceClient
         return _client.PublishAsync(message, cancellationToken);
     }
 
+    public Task AbruptCloseAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_abruptlyClosed)
+        {
+            return Task.CompletedTask;
+        }
+
+        _abruptlyClosed = true;
+        // Dispose without DisconnectAsync so the broker publishes Last Will.
+        _client.Dispose();
+        return Task.CompletedTask;
+    }
+
     public async ValueTask DisposeAsync()
     {
+        if (_abruptlyClosed)
+        {
+            return;
+        }
+
         if (_client.IsConnected)
         {
             await _client.DisconnectAsync(cancellationToken: CancellationToken.None).ConfigureAwait(false);

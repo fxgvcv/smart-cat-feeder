@@ -96,7 +96,7 @@ public sealed class DeviceEmulatorTests
         var at = Boot.AddSeconds(12);
         var status = emulator.CreateConnectStatus(at);
         Assert.Equal(
-            $$"""{"online":true,"ts":{{at.ToUnixTimeMilliseconds()}},"fw":"sim-0.1.0","uptime_s":12,"rssi":-61,"cal_factor":-7050.0,"last_tare_ts":0,"time_synced":true}""",
+            $$"""{"online":true,"ts":{{at.ToUnixTimeMilliseconds()}},"fw":"0.1.0+sim","uptime_s":12,"rssi":-61,"cal_factor":-7050.0,"last_tare_ts":0,"time_synced":true}""",
             status.ToContractJson());
     }
 

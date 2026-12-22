@@ -167,6 +167,82 @@ docker compose -f local/docker-compose.yml --env-file local/.env exec sql \
 
 Expect `IsClockSuspect = 1` on the new readings, **no** new `Meals` row from those readings, and `DetectorStates.LastReadingAt` **not** advanced by the suspect timestamps.
 
+## Device presence
+
+Accelerated presence demo. Keep real timestamps; shorten only the offline threshold. The real rule is `DevicePresence` in Domain (`OfflineAfterSeconds = 600` by default). For this demo set `Presence__OfflineAfterSeconds=10`.
+
+1. Stop the Function if it is running.
+2. In `src/Feeder.Functions.Ingestion/local.settings.json`, set:
+
+```json
+"Presence__OfflineAfterSeconds": "10"
+```
+
+(or under `"Presence": { "OfflineAfterSeconds": "10" }`). The Function should log a warning that Presence thresholds are non-default.
+
+3. Start the Function again.
+4. Run the three cases below. Each uses:
+
+```bash
+dotnet run --project simulator/Feeder.Simulator -- \
+  --scenario idle \
+  --device feeder-01 \
+  --host 127.0.0.1 \
+  --port 1883 \
+  --speed 60 \
+  --heartbeat-seconds 5
+```
+
+Query `DeviceStatuses` for `feeder-01` (replace `<password>`). The SQL `CASE` mirrors presence for the demo only — production evaluation is `DevicePresence.Evaluate` in Domain:
+
+```bash
+docker compose -f local/docker-compose.yml --env-file local/.env exec sql \
+  /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P '<password>' -C -d Feeder \
+  -Q "SELECT DeviceId, LastSeenAt, IsLastWill, Firmware, UptimeSeconds,
+       CASE
+         WHEN IsLastWill = 1 THEN 'Offline/LastWill'
+         WHEN DATEDIFF(second, LastSeenAt, SYSUTCDATETIME()) >= 10 THEN 'Offline/Silent'
+         ELSE 'Online'
+       END AS DemoPresence
+     FROM DeviceStatuses WHERE DeviceId = 'feeder-01';"
+```
+
+### 1. Online
+
+Run idle (no crash/freeze). While it is running, query. Expect `IsLastWill = 0` and `LastSeenAt` updating about every 5 seconds (status heartbeat).
+
+### 2. Last Will
+
+```bash
+dotnet run --project simulator/Feeder.Simulator -- \
+  --scenario idle \
+  --device feeder-01 \
+  --host 127.0.0.1 \
+  --port 1883 \
+  --speed 60 \
+  --heartbeat-seconds 5 \
+  --crash-after-seconds 15
+```
+
+After the simulator exits (MQTT dropped without DISCONNECT), query. Expect `IsLastWill = 1` and DemoPresence `Offline/LastWill`.
+
+### 3. Silent
+
+```bash
+dotnet run --project simulator/Feeder.Simulator -- \
+  --scenario idle \
+  --device feeder-01 \
+  --host 127.0.0.1 \
+  --port 1883 \
+  --speed 60 \
+  --heartbeat-seconds 5 \
+  --freeze-after-seconds 15
+```
+
+Leave the process running after it prints the freeze line (MQTT stay-alive continues; no Last Will). Wait at least 15 more seconds, then query. Expect `IsLastWill = 0` and `LastSeenAt` older than 10 seconds (DemoPresence `Offline/Silent`). Stop the simulator with Ctrl+C when done.
+
+Restore `Presence__OfflineAfterSeconds` to `600` (or remove the override) when you are done.
+
 More simulator flags: [`simulator/README.md`](../simulator/README.md).
 
 ## What differs from the cloud

@@ -11,7 +11,9 @@ public sealed record CliOptions(
     int Speed,
     int HeartbeatSeconds,
     int ClockOffsetSeconds,
-    bool Noise)
+    bool Noise,
+    int? CrashAfterSeconds,
+    int? FreezeAfterSeconds)
 {
     public static CliOptions Parse(string[] args)
     {
@@ -25,6 +27,8 @@ public sealed record CliOptions(
         var heartbeatSeconds = 300;
         var clockOffsetSeconds = 0;
         var noise = false;
+        int? crashAfterSeconds = null;
+        int? freezeAfterSeconds = null;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -55,6 +59,12 @@ public sealed record CliOptions(
                 case "--noise":
                     noise = true;
                     break;
+                case "--crash-after-seconds":
+                    crashAfterSeconds = ParseInt(RequireValue(args, ref i, arg), arg);
+                    break;
+                case "--freeze-after-seconds":
+                    freezeAfterSeconds = ParseInt(RequireValue(args, ref i, arg), arg);
+                    break;
                 case "--help":
                 case "-h":
                     throw new CliUsageException(HelpText);
@@ -83,6 +93,21 @@ public sealed record CliOptions(
             throw new CliUsageException("--port must be between 1 and 65535.");
         }
 
+        if (crashAfterSeconds is < 1)
+        {
+            throw new CliUsageException("--crash-after-seconds must be at least 1.");
+        }
+
+        if (freezeAfterSeconds is < 1)
+        {
+            throw new CliUsageException("--freeze-after-seconds must be at least 1.");
+        }
+
+        if (crashAfterSeconds is not null && freezeAfterSeconds is not null)
+        {
+            throw new CliUsageException("Use only one of --crash-after-seconds or --freeze-after-seconds.");
+        }
+
         return new CliOptions(
             scenario.Trim().ToLowerInvariant(),
             deviceId.Trim(),
@@ -91,18 +116,25 @@ public sealed record CliOptions(
             speed,
             heartbeatSeconds,
             clockOffsetSeconds,
-            noise);
+            noise,
+            crashAfterSeconds,
+            freezeAfterSeconds);
     }
 
     public const string HelpText =
         """
         Usage: Feeder.Simulator --scenario <name> [--device feeder-01] [--host 127.0.0.1] [--port 1883]
                                 [--speed N] [--heartbeat-seconds S] [--clock-offset-seconds S] [--noise]
+                                [--crash-after-seconds S] [--freeze-after-seconds S]
 
         Scenarios: idle, meal, nibbles, refill, day
 
         Time always comes from the real clock (plus optional --clock-offset-seconds).
         Faster demos use --speed with Detection__WindowSeconds scaled in the Function; timestamps stay real.
+
+        Failure modes (wall-clock seconds from connect; any scenario):
+          --crash-after-seconds S   Drop MQTT without DISCONNECT so the broker publishes Last Will.
+          --freeze-after-seconds S  Stop telemetry/status publishes but keep the session (keep-alive); no Last Will.
         """;
 
     private static string RequireValue(string[] args, ref int index, string name)

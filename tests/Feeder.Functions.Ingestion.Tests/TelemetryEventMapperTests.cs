@@ -90,6 +90,38 @@ public sealed class TelemetryEventMapperTests
         Assert.Equal(CloudEventFixtures.EnqueuedAt, result.Status.LastSeenAt);
     }
 
+    [Theory]
+    [InlineData("0.1.0")]
+    [InlineData("0.1.0+sim")]
+    [InlineData("0.1.0-beta.1")]
+    public void Online_status_accepts_full_semver_fw(string firmware)
+    {
+        var payload =
+            $$"""{"online":true,"ts":1765890060000,"fw":"{{firmware}}","uptime_s":3600,"rssi":-61,"cal_factor":-7050.0,"last_tare_ts":1765886400000,"time_synced":true}""";
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.StatusWithData(payload),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Status, result.Outcome);
+        Assert.NotNull(result.Status);
+        Assert.Equal(firmware, result.Status.Firmware);
+    }
+
+    [Theory]
+    [InlineData("1.2.3garbage")]
+    [InlineData("sim-0.1.0")]
+    public void Online_status_rejects_non_semver_fw(string firmware)
+    {
+        var payload =
+            $$"""{"online":true,"ts":1765890060000,"fw":"{{firmware}}","uptime_s":3600,"rssi":-61,"cal_factor":-7050.0,"last_tare_ts":1765886400000,"time_synced":true}""";
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.StatusWithData(payload),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
+        Assert.Null(result.Status);
+    }
+
     [Fact]
     public void Online_true_missing_fw_is_invalid()
     {
