@@ -157,7 +157,68 @@ jobs:
           snyk test --file=SmartCatFeeder.sln --severity-threshold=low --json-file-output="${json}"
           snyk_exit=$?
           set -e
-          python3 .github/scripts/write-snyk-job-summary.py open-source "${json}"
+          SNYK_SCAN_KIND=open-source SNYK_JSON_PATH="${json}" python3 - <<'PY'
+          import json, os, sys
+
+          SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+
+          def md_cell(value):
+              text = "" if value is None else str(value)
+              return text.replace("|", "\\|").replace("\n", " ").strip()
+
+          def as_results(payload):
+              if isinstance(payload, list):
+                  return [item for item in payload if isinstance(item, dict)]
+              if isinstance(payload, dict):
+                  return [payload]
+              raise ValueError("Snyk JSON must be an object or an array of objects")
+
+          kind = os.environ["SNYK_SCAN_KIND"]
+          json_path = os.environ["SNYK_JSON_PATH"]
+          summary_path = os.environ["GITHUB_STEP_SUMMARY"]
+          if not os.path.isfile(json_path) or os.path.getsize(json_path) == 0:
+              print(f"Snyk JSON output is missing or empty: {json_path}", file=sys.stderr)
+              sys.exit(1)
+
+          with open(json_path, encoding="utf-8") as handle:
+              results = as_results(json.load(handle))
+
+          lines = ["## Snyk Open Source report-only (`--severity-threshold=low`)", ""]
+          dependency_total = sum(int(result.get("dependencyCount") or 0) for result in results)
+          lines.append(f"- Projects tested: **{len(results)}**")
+          lines.append(f"- NuGet dependencies tested (sum of per-project `dependencyCount`): **{dependency_total}**")
+          for result in results:
+              name = result.get("projectName") or result.get("displayTargetFile") or result.get("targetFile") or result.get("path") or "(unknown project)"
+              lines.append(f"  - `{md_cell(name)}`: {int(result.get('dependencyCount') or 0)} dependencies")
+
+          findings = []
+          for result in results:
+              target = result.get("projectName") or result.get("displayTargetFile") or result.get("targetFile") or ""
+              for vuln in result.get("vulnerabilities") or []:
+                  if not isinstance(vuln, dict):
+                      continue
+                  package = vuln.get("packageName") or vuln.get("name") or ""
+                  version = vuln.get("version") or ""
+                  package_ref = f"{package}@{version}" if package and version else package or version
+                  from_path = " > ".join(str(part) for part in (vuln.get("from") or []) if part)
+                  file_resource = " / ".join(part for part in (target, package_ref, from_path) if part)
+                  findings.append((str(vuln.get("severity") or ""), str(vuln.get("id") or ""), str(vuln.get("title") or ""), file_resource))
+
+          findings.sort(key=lambda row: (SEVERITY_ORDER.get(row[0].lower(), 99), row[1], row[3]))
+          lines.extend(["", f"Findings: **{len(findings)}**", ""])
+          if findings:
+              lines.append("| Severity | Rule id | Title | File/resource |")
+              lines.append("|---|---|---|---|")
+              for severity, rule_id, title, file_resource in findings:
+                  lines.append(f"| {md_cell(severity)} | {md_cell(rule_id)} | {md_cell(title)} | {md_cell(file_resource)} |")
+          else:
+              lines.append("No findings at low severity or above.")
+          lines.append("")
+          text = "\n".join(lines) + "\n"
+          with open(summary_path, "a", encoding="utf-8") as handle:
+              handle.write(text)
+          print(text)
+          PY
           exit "${snyk_exit}"
 
   snyk-iac:
@@ -226,5 +287,67 @@ jobs:
           snyk iac test tmp/snyk-arm --severity-threshold=low --json-file-output="${json}"
           snyk_exit=$?
           set -e
-          python3 .github/scripts/write-snyk-job-summary.py iac "${json}"
+          SNYK_SCAN_KIND=iac SNYK_JSON_PATH="${json}" python3 - <<'PY'
+          import json, os, sys
+
+          SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+
+          def md_cell(value):
+              text = "" if value is None else str(value)
+              return text.replace("|", "\\|").replace("\n", " ").strip()
+
+          def as_results(payload):
+              if isinstance(payload, list):
+                  return [item for item in payload if isinstance(item, dict)]
+              if isinstance(payload, dict):
+                  return [payload]
+              raise ValueError("Snyk JSON must be an object or an array of objects")
+
+          json_path = os.environ["SNYK_JSON_PATH"]
+          summary_path = os.environ["GITHUB_STEP_SUMMARY"]
+          if not os.path.isfile(json_path) or os.path.getsize(json_path) == 0:
+              print(f"Snyk JSON output is missing or empty: {json_path}", file=sys.stderr)
+              sys.exit(1)
+
+          with open(json_path, encoding="utf-8") as handle:
+              results = as_results(json.load(handle))
+
+          files = []
+          findings = []
+          for result in results:
+              target = result.get("targetFile") or result.get("displayTargetFile") or result.get("path") or ""
+              if target:
+                  files.append(str(target))
+              for issue in result.get("infrastructureAsCodeIssues") or []:
+                  if not isinstance(issue, dict):
+                      continue
+                  file_path = issue.get("file") or target
+                  resource = issue.get("resource") or issue.get("msg") or ""
+                  if not resource and issue.get("path"):
+                      path = issue["path"]
+                      resource = " > ".join(str(part) for part in path) if isinstance(path, list) else str(path)
+                  file_resource = " / ".join(part for part in (file_path, resource) if part)
+                  findings.append((str(issue.get("severity") or ""), str(issue.get("id") or issue.get("publicId") or ""), str(issue.get("title") or issue.get("issue") or ""), file_resource))
+
+          unique_files = sorted(set(files))
+          lines = ["## Snyk IaC report-only (`--severity-threshold=low`)", ""]
+          lines.append(f"- ARM JSON files scanned: **{len(unique_files)}**")
+          for file_path in unique_files:
+              lines.append(f"  - `{md_cell(file_path)}`")
+
+          findings.sort(key=lambda row: (SEVERITY_ORDER.get(row[0].lower(), 99), row[1], row[3]))
+          lines.extend(["", f"Findings: **{len(findings)}**", ""])
+          if findings:
+              lines.append("| Severity | Rule id | Title | File/resource |")
+              lines.append("|---|---|---|---|")
+              for severity, rule_id, title, file_resource in findings:
+                  lines.append(f"| {md_cell(severity)} | {md_cell(rule_id)} | {md_cell(title)} | {md_cell(file_resource)} |")
+          else:
+              lines.append("No findings at low severity or above.")
+          lines.append("")
+          text = "\n".join(lines) + "\n"
+          with open(summary_path, "a", encoding="utf-8") as handle:
+              handle.write(text)
+          print(text)
+          PY
           exit "${snyk_exit}"
