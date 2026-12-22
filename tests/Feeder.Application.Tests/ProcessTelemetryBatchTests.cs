@@ -139,6 +139,25 @@ public sealed class ProcessTelemetryBatchTests
         Assert.False(afterSecond.State.Snapshot.MealOpen);
     }
 
+    [Fact]
+    public async Task Custom_window_seconds_are_passed_through_to_the_detector()
+    {
+        var thresholds = new DetectionThresholds { WindowSeconds = 5 };
+        var harness = new Harness(thresholds);
+
+        await harness.ExecuteAsync(
+        [
+            Incoming(DeviceA, T0, 200.0m, sequence: 1),
+            Incoming(DeviceA, T0.AddSeconds(10), 180.0m, sequence: 2),
+            Incoming(DeviceA, T0.AddSeconds(15), 180.0m, sequence: 3)
+        ]);
+
+        var meal = Assert.IsType<FeedingEvent.Meal>(Assert.Single(harness.StoredEvents).FeedingEvent);
+        Assert.Equal(T0.AddSeconds(15), meal.EndedAt);
+        Assert.Equal(20.0m, meal.ConsumedGrams);
+        Assert.Equal(5, harness.Sut.Thresholds.WindowSeconds);
+    }
+
     [Theory]
     [InlineData(61, true)]
     [InlineData(60, false)]
@@ -244,7 +263,7 @@ public sealed class ProcessTelemetryBatchTests
 
     private sealed class Harness
     {
-        public Harness()
+        public Harness(DetectionThresholds? thresholds = null)
         {
             DetectorStates.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns((DetectorState?)null);
@@ -269,7 +288,12 @@ public sealed class ProcessTelemetryBatchTests
                 .When(repository => repository.Add(Arg.Any<string>(), Arg.Any<FeedingEvent>()))
                 .Do(call => StoredEvents.Add((call.ArgAt<string>(0), call.ArgAt<FeedingEvent>(1))));
 
-            Sut = new ProcessTelemetryBatch(DetectorStates, Readings, FeedingEvents, UnitOfWork);
+            Sut = new ProcessTelemetryBatch(
+                DetectorStates,
+                Readings,
+                FeedingEvents,
+                UnitOfWork,
+                thresholds);
         }
 
         public IDetectorStateRepository DetectorStates { get; } = Substitute.For<IDetectorStateRepository>();

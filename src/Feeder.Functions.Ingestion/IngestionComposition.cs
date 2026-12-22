@@ -1,4 +1,5 @@
 using Feeder.Application.Ingestion;
+using Feeder.Domain.Services;
 using Feeder.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +23,17 @@ public static class IngestionComposition
         {
             throw new InvalidOperationException(
                 "ConnectionStrings:FeederSql is required. In Azure it uses Authentication=Active Directory Managed Identity and no password.");
+        }
+
+        var thresholds = DetectionThresholdsConfiguration.Bind(configuration);
+        services.AddSingleton(thresholds);
+        services.AddHostedService<DetectionThresholdsWarningService>();
+
+        // Also write to stderr so `func start` shows the warning even when category filters hide ILogger.
+        var warning = DetectionThresholdsBinding.NonDefaultWarning(thresholds);
+        if (warning is not null)
+        {
+            Console.Error.WriteLine($"warn: {warning}");
         }
 
         // Application has no DI helper; the entry registers the use case.
