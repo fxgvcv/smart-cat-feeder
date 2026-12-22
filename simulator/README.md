@@ -1,14 +1,44 @@
 # simulator/
 
-ESP32 simulator in .NET.
+ESP32 feeder simulator in .NET. Publishes MQTT telemetry and status identical to the firmware contract in `contracts/`, for local development without hardware.
 
-## Responsibility
+## Time
 
-Publish MQTT messages identical to the firmware, following the contract in `contracts/`, for development without hardware.
+Timestamps (`ts`) always come from the **real clock**, plus optional `--clock-offset-seconds`. The simulator never invents or freezes time.
 
-## What belongs here
+Faster demos use `--speed N` (sample N times per wall-clock second; scenario durations ÷ N). That compresses wall waits only. For meal detection to close on an accelerated run, scale **business rules** in the Ingestion Function via `Detection__WindowSeconds` (for example `5` with `--speed 60`). Do **not** scale the 60 s clock-skew tolerance.
 
-- C# project that emulates telemetry, status (every 5 min), and `cmd/tare` responses
-- Configuration for local Mosquitto or Event Grid
+## Run
 
-Nothing implemented yet.
+Against the local Event Grid from `tools/local-event-grid` (docker-compose on port 1883):
+
+```bash
+dotnet run --project simulator/Feeder.Simulator -- \
+  --scenario meal \
+  --device feeder-01 \
+  --host 127.0.0.1 \
+  --port 1883
+```
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--scenario` | (required) | `idle`, `meal`, `nibbles`, `refill`, `day` |
+| `--device` | `feeder-01` | MQTT client id and topic prefix |
+| `--host` / `--port` | `127.0.0.1` / `1883` | Broker |
+| `--speed` | `1` | Samples per wall second; durations ÷ speed |
+| `--heartbeat-seconds` | `300` | Telemetry and status heartbeat |
+| `--clock-offset-seconds` | `0` | Added to real UTC for `ts` (faulty-clock demos) |
+| `--noise` | off | Optional ±0.3 g noise on stable samples |
+
+Each publish is printed. At the end the simulator prints what the cloud should have recorded.
+
+See [`docs/local-development.md`](../docs/local-development.md) for end-to-end meal, accelerated, and faulty-clock walks.
+
+## Layout
+
+| Project | Role |
+|---|---|
+| `Feeder.Simulator` | CLI, scenarios, device emulator, MQTTnet client |
+| `Feeder.Simulator.Tests` | xUnit tests with `FakeTimeProvider` |
+
+Firmware behavior (stability, publish delta, heartbeat, seq, payloads) is pure and testable with `TimeProvider`.

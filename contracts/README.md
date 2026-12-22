@@ -26,7 +26,7 @@ Source of truth for messages between the device (ESP32 or simulator) and the clo
 
 | Topic | Direction | QoS | Retained | When |
 |---|---|---|---|---|
-| `feeder/{device_id}/telemetry` | ESP32 → cloud | 0 | no | when weight changes by 3 g or more since last send, or every 5 min as heartbeat |
+| `feeder/{device_id}/telemetry` | ESP32 → cloud | 0 | no | when weight changes by 3 g or more since last send; **also** when a reading becomes stable after the last published reading was unstable (stable transition), even if the change is below 3 g; or every 5 min as heartbeat |
 | `feeder/{device_id}/status` | ESP32 → cloud | 0 (Last Will: 1) | yes | on boot, every **5 min**, and on Last Will |
 | `feeder/{device_id}/cmd/tare` | cloud → ESP32 | 1 | no | on demand |
 | `feeder/{device_id}/cmd/tare/result` | ESP32 → cloud | 0 | no | after each `cmd/tare` |

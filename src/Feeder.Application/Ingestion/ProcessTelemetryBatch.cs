@@ -15,6 +15,7 @@ public sealed class ProcessTelemetryBatch
     private readonly IReadingRepository _readings;
     private readonly IFeedingEventRepository _feedingEvents;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly DetectionThresholds _thresholds;
     private readonly ProcessTelemetryBatchOptions _options;
 
     public ProcessTelemetryBatch(
@@ -22,6 +23,7 @@ public sealed class ProcessTelemetryBatch
         IReadingRepository readings,
         IFeedingEventRepository feedingEvents,
         IUnitOfWork unitOfWork,
+        DetectionThresholds? thresholds = null,
         ProcessTelemetryBatchOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(detectorStates);
@@ -33,8 +35,11 @@ public sealed class ProcessTelemetryBatch
         _readings = readings;
         _feedingEvents = feedingEvents;
         _unitOfWork = unitOfWork;
+        _thresholds = thresholds ?? new DetectionThresholds();
         _options = options ?? new ProcessTelemetryBatchOptions();
     }
+
+    public DetectionThresholds Thresholds => _thresholds;
 
     public async Task ExecuteAsync(
         IReadOnlyList<IncomingReading> batch,
@@ -56,8 +61,8 @@ public sealed class ProcessTelemetryBatch
     {
         var stored = await _detectorStates.GetAsync(deviceId, cancellationToken).ConfigureAwait(false);
         var detector = stored is null
-            ? new MealDetector(deviceId)
-            : MealDetector.FromSnapshot(deviceId, stored.Snapshot);
+            ? new MealDetector(deviceId, _thresholds)
+            : MealDetector.FromSnapshot(deviceId, stored.Snapshot, _thresholds);
         var lastReadingAt = stored?.LastReadingAt;
 
         var ordered = readings
