@@ -142,6 +142,24 @@ jobs:
           fi
           snyk test --file=SmartCatFeeder.sln --severity-threshold=high
 
+      - name: Snyk test report-only
+        continue-on-error: true
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SNYK_TOKEN}" ]; then
+            echo "SNYK_TOKEN must be configured."
+            exit 1
+          fi
+          json="${RUNNER_TEMP}/snyk-open-source-low.json"
+          set +e
+          snyk test --file=SmartCatFeeder.sln --severity-threshold=low --json-file-output="${json}"
+          snyk_exit=$?
+          set -e
+          python3 .github/scripts/write-snyk-job-summary.py open-source "${json}"
+          exit "${snyk_exit}"
+
   snyk-iac:
     name: Snyk IaC
     runs-on: ubuntu-latest
@@ -192,3 +210,21 @@ jobs:
             exit 1
           fi
           snyk iac test tmp/snyk-arm --severity-threshold=high
+
+      - name: Snyk IaC test report-only
+        continue-on-error: true
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SNYK_TOKEN}" ]; then
+            echo "SNYK_TOKEN must be configured."
+            exit 1
+          fi
+          json="${RUNNER_TEMP}/snyk-iac-low.json"
+          set +e
+          snyk iac test tmp/snyk-arm --severity-threshold=low --json-file-output="${json}"
+          snyk_exit=$?
+          set -e
+          python3 .github/scripts/write-snyk-job-summary.py iac "${json}"
+          exit "${snyk_exit}"
