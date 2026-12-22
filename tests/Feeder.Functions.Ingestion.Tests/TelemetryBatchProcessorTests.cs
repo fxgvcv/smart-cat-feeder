@@ -2,7 +2,6 @@ using Azure.Messaging.EventHubs;
 using Feeder.Application.Abstractions;
 using Feeder.Application.Ingestion;
 using Feeder.Domain.Entities;
-using Feeder.Domain.Events;
 using Feeder.Domain.Services;
 using NSubstitute;
 
@@ -20,15 +19,15 @@ public sealed class TelemetryBatchProcessorTests
         var invalid = Event(
             sequenceNumber: 11,
             CloudEventFixtures.TelemetryWithData("""{"ts":1765890000123,"stable":true,"seq":1024}"""));
-        var status = Event(
+        var tare = Event(
             sequenceNumber: 12,
-            CloudEventFixtures.NonTelemetry("feeder/feeder-01/status"));
+            CloudEventFixtures.NonTelemetry("feeder/feeder-01/cmd/tare/result"));
         var validBase64 = Event(
             sequenceNumber: 13,
             CloudEventFixtures.TelemetryWithDataBase64());
 
         await harness.Processor.ProcessAsync(
-            [valid, invalid, status, validBase64],
+            [valid, invalid, tare, validBase64],
             TestContext.Current.CancellationToken);
 
         Assert.Equal(2, harness.StoredReadings.Count);
@@ -40,6 +39,29 @@ public sealed class TelemetryBatchProcessorTests
                 Assert.Equal(CloudEventFixtures.EnqueuedAt, stored.EnqueuedAt);
             });
         await harness.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        Assert.Empty(harness.StoredStatuses);
+    }
+
+    [Fact]
+    public async Task Mixed_batch_with_telemetry_status_and_Last_Will_hits_both_use_cases()
+    {
+        var harness = new Harness();
+        var telemetry = Event(sequenceNumber: 1, CloudEventFixtures.TelemetryWithData());
+        var status = Event(sequenceNumber: 2, CloudEventFixtures.StatusWithData());
+        var lastWill = Event(
+            sequenceNumber: 3,
+            CloudEventFixtures.StatusWithData(CloudEventFixtures.LastWillPayloadJson));
+
+        await harness.Processor.ProcessAsync(
+            [telemetry, status, lastWill],
+            TestContext.Current.CancellationToken);
+
+        Assert.Single(harness.StoredReadings);
+        Assert.Equal(2, harness.StoredStatuses.Count);
+        Assert.Contains(harness.StoredStatuses, s => !s.IsLastWill && s.Firmware == "0.1.0");
+        Assert.Contains(harness.StoredStatuses, s => s.IsLastWill && s.Firmware is null);
+        // One SaveChanges for telemetry device + one per status stored.
+        await harness.UnitOfWork.Received(3).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -71,6 +93,8 @@ public sealed class TelemetryBatchProcessorTests
         {
             DetectorStates.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns((DetectorState?)null);
+            DeviceStatuses.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns((DeviceStatus?)null);
             Readings
                 .When(repository => repository.Add(
                     Arg.Any<WeightReading>(),
@@ -80,9 +104,13 @@ public sealed class TelemetryBatchProcessorTests
                     call.ArgAt<WeightReading>(0),
                     call.ArgAt<DateTimeOffset>(1),
                     call.ArgAt<bool>(2))));
+            DeviceStatuses
+                .When(repository => repository.Upsert(Arg.Any<DeviceStatus>()))
+                .Do(call => StoredStatuses.Add(call.ArgAt<DeviceStatus>(0)));
 
             Processor = new TelemetryBatchProcessor(
                 new ProcessTelemetryBatch(DetectorStates, Readings, FeedingEvents, UnitOfWork),
+                new RecordDeviceStatus(DeviceStatuses, UnitOfWork),
                 new EnabledLogger<TelemetryBatchProcessor>());
         }
 
@@ -92,10 +120,14 @@ public sealed class TelemetryBatchProcessorTests
 
         public IFeedingEventRepository FeedingEvents { get; } = Substitute.For<IFeedingEventRepository>();
 
+        public IDeviceStatusRepository DeviceStatuses { get; } = Substitute.For<IDeviceStatusRepository>();
+
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
 
         public TelemetryBatchProcessor Processor { get; }
 
         public List<(WeightReading Reading, DateTimeOffset EnqueuedAt, bool IsClockSuspect)> StoredReadings { get; } = [];
+
+        public List<DeviceStatus> StoredStatuses { get; } = [];
     }
 }

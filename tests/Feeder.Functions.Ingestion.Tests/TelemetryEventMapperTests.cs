@@ -36,15 +36,85 @@ public sealed class TelemetryEventMapperTests
         Assert.Equal(CloudEventFixtures.EnqueuedAt, reading.EnqueuedAt);
     }
 
-    [Theory]
-    [InlineData("feeder/feeder-01/status")]
-    [InlineData("feeder/feeder-01/cmd/tare/result")]
-    public void Status_and_tare_result_subjects_are_skipped_and_not_invalid(string subject)
+    [Fact]
+    public void Tare_result_subject_is_skipped_and_not_invalid()
     {
-        var result = TelemetryEventMapper.Map(CloudEventFixtures.NonTelemetry(subject), CloudEventFixtures.EnqueuedAt);
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.NonTelemetry("feeder/feeder-01/cmd/tare/result"),
+            CloudEventFixtures.EnqueuedAt);
 
         Assert.Equal(TelemetryMapOutcome.Skipped, result.Outcome);
         Assert.Null(result.Reading);
+        Assert.Null(result.Status);
+    }
+
+    [Fact]
+    public void Normal_status_maps_DeviceStatus_with_informative_fields()
+    {
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.StatusWithData(),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Status, result.Outcome);
+        Assert.NotNull(result.Status);
+        var status = result.Status;
+        Assert.Equal(CloudEventFixtures.DeviceId, status.DeviceId);
+        Assert.Equal(CloudEventFixtures.EnqueuedAt, status.LastSeenAt);
+        Assert.False(status.IsLastWill);
+        Assert.Equal("0.1.0", status.Firmware);
+        Assert.Equal(3600, status.UptimeSeconds);
+        Assert.Equal(-61, status.Rssi);
+        Assert.Equal(-7050.0m, status.CalibrationFactor);
+        Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1_765_886_400_000), status.LastTareAt);
+        Assert.True(status.TimeSynced);
+        Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1_765_890_060_000), status.DeviceTimestamp);
+    }
+
+    [Fact]
+    public void Last_Will_maps_IsLastWill_with_null_informative_fields()
+    {
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.StatusWithData(CloudEventFixtures.LastWillPayloadJson),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Status, result.Outcome);
+        Assert.NotNull(result.Status);
+        Assert.True(result.Status.IsLastWill);
+        Assert.Null(result.Status.Firmware);
+        Assert.Null(result.Status.UptimeSeconds);
+        Assert.Null(result.Status.Rssi);
+        Assert.Null(result.Status.CalibrationFactor);
+        Assert.Null(result.Status.LastTareAt);
+        Assert.Null(result.Status.TimeSynced);
+        Assert.Null(result.Status.DeviceTimestamp);
+        Assert.Equal(CloudEventFixtures.EnqueuedAt, result.Status.LastSeenAt);
+    }
+
+    [Fact]
+    public void Online_true_missing_fw_is_invalid()
+    {
+        var payload =
+            """{"online":true,"ts":1765890060000,"uptime_s":3600,"rssi":-61,"cal_factor":-7050.0,"last_tare_ts":1765886400000,"time_synced":true}""";
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.StatusWithData(payload),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
+        Assert.Null(result.Status);
+    }
+
+    [Fact]
+    public void Status_unknown_fields_are_ignored()
+    {
+        var payload =
+            """{"online":true,"ts":1765890060000,"fw":"0.1.0","uptime_s":3600,"rssi":-61,"cal_factor":-7050.0,"last_tare_ts":1765886400000,"time_synced":true,"extra":"ignored"}""";
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.StatusWithData(payload),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Status, result.Outcome);
+        Assert.NotNull(result.Status);
+        Assert.Equal("0.1.0", result.Status.Firmware);
     }
 
     [Fact]

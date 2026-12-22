@@ -47,15 +47,30 @@ Device `feeder-01`, defaults. Two 3 g nibbles 2 minutes apart become one 6 g mea
 
 The window slides with the reading timestamps. It is not aligned to clock buckets such as 10:00–10:05 and 10:05–10:10. A 300.0 g reading at 10:00, then 297.0 g at 10:04 and 294.0 g at 10:06, is still one 6 g meal: at 10:06 the 10:00 weight is the weight in effect at the window start 10:01.
 
-Device status (offline) is not implemented in this layer yet:
+## Presence rules
 
-- Last Will received (`online: false`), or **two missed status heartbeats** — with status published every **5 minutes**, that equals **10 minutes** without status.
+`DevicePresence.Evaluate` decides Online/Offline/Unknown at query time from the last stored `DeviceStatus`. Presence is not persisted.
+
+Defaults:
+
+| Threshold | Default | Meaning |
+|---|---|---|
+| Offline after | 600 s | Two missed 5-minute status heartbeats |
+
+Rules:
+
+1. No stored status → Unknown / NeverSeen.
+2. Last Will (`IsLastWill`) → Offline / LastWill.
+3. `now − LastSeenAt >= OfflineAfterSeconds` → Offline / Silent.
+4. Otherwise → Online (no reason).
+
+`LastSeenAt` is the Event Hubs enqueue time of the last accepted status message.
 
 ## Folders
 
 | Folder | Contents |
 |---|---|
-| `Entities/` | `WeightReading` |
+| `Entities/` | `WeightReading`, `DeviceStatus` |
 | `ValueObjects/` | Planned: `DeviceId`, `Weight`, `RequestId` |
-| `Services/` | `MealDetector`, `DetectorSnapshot`, `DetectionThresholds` |
+| `Services/` | `MealDetector`, `DetectorSnapshot`, `DetectionThresholds`, `DevicePresence`, `PresenceThresholds` |
 | `Events/` | `FeedingEvent` (`Meal`, `Refill`) |

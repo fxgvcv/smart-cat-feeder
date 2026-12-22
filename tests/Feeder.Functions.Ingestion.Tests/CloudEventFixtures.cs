@@ -13,8 +13,15 @@ internal static class CloudEventFixtures
     public static readonly DateTimeOffset EnqueuedAt =
         DateTimeOffset.Parse("2026-12-16T12:00:01Z", null, System.Globalization.DateTimeStyles.RoundtripKind);
 
+    public const string StatusSubject = "feeder/feeder-01/status";
+
     public const string ValidPayloadJson =
         """{"ts":1765890000123,"weight_g":312.4,"stable":true,"seq":1024}""";
+
+    public const string ValidStatusPayloadJson =
+        """{"online":true,"ts":1765890060000,"fw":"0.1.0","uptime_s":3600,"rssi":-61,"cal_factor":-7050.0,"last_tare_ts":1765886400000,"time_synced":true}""";
+
+    public const string LastWillPayloadJson = """{"online":false}""";
 
     public static string TelemetryWithData(string? payloadJson = null, string subject = TelemetrySubject) =>
         $$"""
@@ -42,6 +49,18 @@ internal static class CloudEventFixtures
         }
         """;
     }
+
+    public static string StatusWithData(string? payloadJson = null, string subject = StatusSubject) =>
+        $$"""
+        {
+          "specversion": "1.0",
+          "id": "status-1",
+          "type": "MQTT.EventPublished",
+          "source": "feeder-egns",
+          "subject": "{{subject}}",
+          "data": {{payloadJson ?? ValidStatusPayloadJson}}
+        }
+        """;
 
     public static string NonTelemetry(string subject) =>
         $$"""

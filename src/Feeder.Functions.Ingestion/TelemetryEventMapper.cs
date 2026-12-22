@@ -1,18 +1,22 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Feeder.Application.Ingestion;
 using Feeder.Domain.Entities;
 
 namespace Feeder.Functions.Ingestion;
 
 /// <summary>
-/// Maps Event Grid MQTT CloudEvents to telemetry readings.
+/// Maps Event Grid MQTT CloudEvents to telemetry readings or device status.
 /// Unknown JSON fields are ignored. Invalid events never throw.
 /// </summary>
-public static class TelemetryEventMapper
+public static partial class TelemetryEventMapper
 {
     private const decimal MinWeightGrams = -500m;
     private const decimal MaxWeightGrams = 6000m;
+
+    [GeneratedRegex(@"^\d+\.\d+\.\d+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    private static partial Regex FirmwareSemver();
 
     /// <summary>
     /// Maps one CloudEvent body. <paramref name="enqueuedAt"/> is the Event Hubs enqueue time.
@@ -64,7 +68,7 @@ public static class TelemetryEventMapper
         var subjectKind = ClassifySubject(subject, out var deviceId);
         if (subjectKind == SubjectKind.Skipped)
         {
-            return TelemetryMapResult.Skip("Subject is not a telemetry topic.");
+            return TelemetryMapResult.Skip("Subject is not a telemetry or status topic.");
         }
 
         if (subjectKind == SubjectKind.Malformed)
@@ -77,7 +81,12 @@ public static class TelemetryEventMapper
             return TelemetryMapResult.Invalid(payloadError);
         }
 
-        return MapTelemetryPayload(payloadJson, deviceId, enqueuedAt);
+        return subjectKind switch
+        {
+            SubjectKind.Telemetry => MapTelemetryPayload(payloadJson, deviceId, enqueuedAt),
+            SubjectKind.Status => MapStatusPayload(payloadJson, deviceId, enqueuedAt),
+            _ => TelemetryMapResult.Skip("Subject is not a telemetry or status topic.")
+        };
     }
 
     private static TelemetryMapResult MapTelemetryPayload(
@@ -146,6 +155,144 @@ public static class TelemetryEventMapper
 
             return TelemetryMapResult.ForReading(new IncomingReading(reading, enqueuedAt));
         }
+    }
+
+    private static TelemetryMapResult MapStatusPayload(
+        string payloadJson,
+        string deviceId,
+        DateTimeOffset enqueuedAt)
+    {
+        JsonDocument payloadDocument;
+        try
+        {
+            payloadDocument = JsonDocument.Parse(payloadJson);
+        }
+        catch (JsonException)
+        {
+            return TelemetryMapResult.Invalid("Status payload is not valid JSON.");
+        }
+
+        using (payloadDocument)
+        {
+            var payload = payloadDocument.RootElement;
+            if (payload.ValueKind != JsonValueKind.Object)
+            {
+                return TelemetryMapResult.Invalid("Status payload is not a JSON object.");
+            }
+
+            if (!payload.TryGetProperty("online", out var onlineElement)
+                || (onlineElement.ValueKind != JsonValueKind.True
+                    && onlineElement.ValueKind != JsonValueKind.False))
+            {
+                return TelemetryMapResult.Invalid("Field online is missing or not a boolean.");
+            }
+
+            if (onlineElement.ValueKind == JsonValueKind.False)
+            {
+                // Last Will contract form: {"online": false}. Extra fields are ignored.
+                var lastWill = new DeviceStatus(
+                    deviceId,
+                    enqueuedAt,
+                    IsLastWill: true,
+                    Firmware: null,
+                    UptimeSeconds: null,
+                    Rssi: null,
+                    CalibrationFactor: null,
+                    LastTareAt: null,
+                    TimeSynced: null,
+                    DeviceTimestamp: null);
+                return TelemetryMapResult.ForStatus(lastWill);
+            }
+
+            return MapOnlineStatusPayload(payload, deviceId, enqueuedAt);
+        }
+    }
+
+    private static TelemetryMapResult MapOnlineStatusPayload(
+        JsonElement payload,
+        string deviceId,
+        DateTimeOffset enqueuedAt)
+    {
+        if (!TryReadInt64(payload, "ts", out var timestampMs) || timestampMs < 1_700_000_000_000L)
+        {
+            return TelemetryMapResult.Invalid("Field ts is missing or below the contract minimum.");
+        }
+
+        DateTimeOffset deviceTimestamp;
+        try
+        {
+            deviceTimestamp = DateTimeOffset.FromUnixTimeMilliseconds(timestampMs);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return TelemetryMapResult.Invalid("Field ts is outside the supported range.");
+        }
+
+        if (!payload.TryGetProperty("fw", out var firmwareElement)
+            || firmwareElement.ValueKind != JsonValueKind.String)
+        {
+            return TelemetryMapResult.Invalid("Field fw is missing or not a string.");
+        }
+
+        var firmware = firmwareElement.GetString();
+        if (string.IsNullOrEmpty(firmware) || !FirmwareSemver().IsMatch(firmware))
+        {
+            return TelemetryMapResult.Invalid("Field fw is missing or not a semver string.");
+        }
+
+        if (!TryReadInt32(payload, "uptime_s", out var uptimeSeconds) || uptimeSeconds < 0)
+        {
+            return TelemetryMapResult.Invalid("Field uptime_s is missing or not an integer >= 0.");
+        }
+
+        if (!TryReadInt32(payload, "rssi", out var rssi))
+        {
+            return TelemetryMapResult.Invalid("Field rssi is missing or not an integer.");
+        }
+
+        if (!TryReadDecimal(payload, "cal_factor", out var calibrationFactor))
+        {
+            return TelemetryMapResult.Invalid("Field cal_factor is missing or not a number.");
+        }
+
+        if (!TryReadInt64(payload, "last_tare_ts", out var lastTareMs) || lastTareMs < 0)
+        {
+            return TelemetryMapResult.Invalid("Field last_tare_ts is missing or not an integer >= 0.");
+        }
+
+        DateTimeOffset? lastTareAt = null;
+        if (lastTareMs > 0)
+        {
+            try
+            {
+                lastTareAt = DateTimeOffset.FromUnixTimeMilliseconds(lastTareMs);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return TelemetryMapResult.Invalid("Field last_tare_ts is outside the supported range.");
+            }
+        }
+
+        if (!payload.TryGetProperty("time_synced", out var timeSyncedElement)
+            || (timeSyncedElement.ValueKind != JsonValueKind.True
+                && timeSyncedElement.ValueKind != JsonValueKind.False))
+        {
+            return TelemetryMapResult.Invalid("Field time_synced is missing or not a boolean.");
+        }
+
+        var status = new DeviceStatus(
+            deviceId,
+            enqueuedAt,
+            IsLastWill: false,
+            Firmware: firmware,
+            UptimeSeconds: uptimeSeconds,
+            Rssi: rssi,
+            CalibrationFactor: calibrationFactor,
+            LastTareAt: lastTareAt,
+            TimeSynced: timeSyncedElement.GetBoolean(),
+            DeviceTimestamp: deviceTimestamp);
+
+        return TelemetryMapResult.ForStatus(status);
     }
 
     private static bool TryReadPayloadJson(JsonElement root, out string payloadJson, out string error)
@@ -225,7 +372,8 @@ public static class TelemetryEventMapper
             && parts[1].Length > 0
             && parts[2] == "status")
         {
-            return SubjectKind.Skipped;
+            deviceId = parts[1];
+            return SubjectKind.Status;
         }
 
         if (parts.Length == 5
@@ -289,6 +437,7 @@ public static class TelemetryEventMapper
     private enum SubjectKind
     {
         Telemetry,
+        Status,
         Skipped,
         Malformed
     }

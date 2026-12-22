@@ -3,11 +3,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Feeder.Infrastructure.Persistence;
 
 /// <summary>
-/// EF Core context for readings, meals, refills, and detector state.
+/// EF Core context for readings, meals, refills, detector state, and device status.
 /// </summary>
 public sealed class FeederDbContext : DbContext
 {
     public const int DeviceIdMaxLength = 64;
+    public const int FirmwareMaxLength = 32;
 
     public FeederDbContext(DbContextOptions<FeederDbContext> options)
         : base(options)
@@ -21,6 +22,8 @@ public sealed class FeederDbContext : DbContext
     public DbSet<RefillRow> Refills => Set<RefillRow>();
 
     public DbSet<DetectorStateRow> DetectorStates => Set<DetectorStateRow>();
+
+    public DbSet<DeviceStatusRow> DeviceStatuses => Set<DeviceStatusRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -58,6 +61,16 @@ public sealed class FeederDbContext : DbContext
             entity.HasKey(row => row.DeviceId);
             entity.Property(row => row.DeviceId).HasMaxLength(DeviceIdMaxLength);
             entity.Property(row => row.StateJson).HasColumnType("nvarchar(max)").IsRequired();
+            entity.Property(row => row.RowVersion).IsRowVersion();
+        });
+
+        modelBuilder.Entity<DeviceStatusRow>(entity =>
+        {
+            entity.ToTable("DeviceStatuses");
+            entity.HasKey(row => row.DeviceId);
+            entity.Property(row => row.DeviceId).HasMaxLength(DeviceIdMaxLength);
+            entity.Property(row => row.Firmware).HasMaxLength(FirmwareMaxLength);
+            entity.Property(row => row.CalibrationFactor).HasPrecision(18, 4);
             entity.Property(row => row.RowVersion).IsRowVersion();
         });
     }

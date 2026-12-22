@@ -11,5 +11,8 @@
     },
     "ConnectionStrings": {
         "FeederSql": "Server=127.0.0.1,1433;Database=Feeder;User Id=sa;Password=<password>;TrustServerCertificate=True;Encrypt=True"
+    },
+    "Presence": {
+        "OfflineAfterSeconds": "600"
     }
 }
