@@ -8,9 +8,12 @@ public enum TelemetryMapOutcome
     /// <summary>Subject and payload produced a valid telemetry reading.</summary>
     Reading,
 
-    /// <summary>Recognized non-telemetry subject (status, tare result, or anything else).</summary>
+    /// <summary>Subject and payload produced a valid device status (including Last Will).</summary>
+    Status,
+
+    /// <summary>Recognized non-ingestion subject (tare result, or anything else).</summary>
     Skipped,
 
-    /// <summary>CloudEvent or telemetry payload failed validation.</summary>
+    /// <summary>CloudEvent or payload failed validation.</summary>
     Invalid
 }

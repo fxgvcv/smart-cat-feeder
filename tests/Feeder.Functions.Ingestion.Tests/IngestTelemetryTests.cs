@@ -46,6 +46,7 @@ public sealed class IngestTelemetryTests
         services.AddIngestionServices(configuration);
 
         Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(ProcessTelemetryBatch));
+        Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(RecordDeviceStatus));
         Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(TelemetryBatchProcessor));
     }
 
@@ -75,6 +76,8 @@ public sealed class IngestTelemetryTests
         {
             DetectorStates.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns((DetectorState?)null);
+            DeviceStatuses.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns((DeviceStatus?)null);
             Readings
                 .When(repository => repository.Add(
                     Arg.Any<WeightReading>(),
@@ -84,6 +87,7 @@ public sealed class IngestTelemetryTests
 
             Processor = new TelemetryBatchProcessor(
                 new ProcessTelemetryBatch(DetectorStates, Readings, FeedingEvents, UnitOfWork),
+                new RecordDeviceStatus(DeviceStatuses, UnitOfWork),
                 new EnabledLogger<TelemetryBatchProcessor>());
         }
 
@@ -92,6 +96,8 @@ public sealed class IngestTelemetryTests
         public IReadingRepository Readings { get; } = Substitute.For<IReadingRepository>();
 
         public IFeedingEventRepository FeedingEvents { get; } = Substitute.For<IFeedingEventRepository>();
+
+        public IDeviceStatusRepository DeviceStatuses { get; } = Substitute.For<IDeviceStatusRepository>();
 
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
 

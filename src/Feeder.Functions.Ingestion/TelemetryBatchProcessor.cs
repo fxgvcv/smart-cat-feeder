@@ -1,27 +1,33 @@
 using Azure.Messaging.EventHubs;
 using Feeder.Application.Ingestion;
+using Feeder.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace Feeder.Functions.Ingestion;
 
 /// <summary>
-/// Maps a telemetry batch, skips invalid CloudEvents, and calls
-/// <see cref="ProcessTelemetryBatch"/> once with the valid readings.
+/// Maps an Event Hubs batch, skips invalid CloudEvents, and calls
+/// <see cref="ProcessTelemetryBatch"/> once with valid readings and
+/// <see cref="RecordDeviceStatus"/> for each valid status.
 /// Use-case failures propagate so Event Hubs retries the batch.
 /// </summary>
 public sealed class TelemetryBatchProcessor
 {
     private readonly ProcessTelemetryBatch _processTelemetryBatch;
+    private readonly RecordDeviceStatus _recordDeviceStatus;
     private readonly ILogger<TelemetryBatchProcessor> _logger;
 
     public TelemetryBatchProcessor(
         ProcessTelemetryBatch processTelemetryBatch,
+        RecordDeviceStatus recordDeviceStatus,
         ILogger<TelemetryBatchProcessor> logger)
     {
         ArgumentNullException.ThrowIfNull(processTelemetryBatch);
+        ArgumentNullException.ThrowIfNull(recordDeviceStatus);
         ArgumentNullException.ThrowIfNull(logger);
 
         _processTelemetryBatch = processTelemetryBatch;
+        _recordDeviceStatus = recordDeviceStatus;
         _logger = logger;
     }
 
@@ -30,6 +36,7 @@ public sealed class TelemetryBatchProcessor
         ArgumentNullException.ThrowIfNull(events);
 
         var readings = new List<IncomingReading>(events.Length);
+        var statuses = new List<DeviceStatus>();
         var invalidCount = 0;
 
         foreach (var eventData in events)
@@ -40,11 +47,14 @@ public sealed class TelemetryBatchProcessor
                 case TelemetryMapOutcome.Reading:
                     readings.Add(mapped.Reading!);
                     break;
+                case TelemetryMapOutcome.Status:
+                    statuses.Add(mapped.Status!);
+                    break;
                 case TelemetryMapOutcome.Skipped:
                     if (_logger.IsEnabled(LogLevel.Debug))
                     {
                         _logger.LogDebug(
-                            "Skipped non-telemetry Event Hubs event with sequence number {SequenceNumber}.",
+                            "Skipped non-ingestion Event Hubs event with sequence number {SequenceNumber}.",
                             eventData.SequenceNumber);
                     }
 
@@ -70,5 +80,12 @@ public sealed class TelemetryBatchProcessor
         }
 
         await _processTelemetryBatch.ExecuteAsync(readings, cancellationToken).ConfigureAwait(false);
+
+        foreach (var status in statuses)
+        {
+            await _recordDeviceStatus
+                .ExecuteAsync(status.DeviceId, status, status.LastSeenAt, cancellationToken)
+                .ConfigureAwait(false);
+        }
     }
 }

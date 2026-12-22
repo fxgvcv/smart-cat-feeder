@@ -46,6 +46,52 @@ namespace Feeder.Infrastructure.Persistence.Migrations
                     b.ToTable("DetectorStates", (string)null);
                 });
 
+            modelBuilder.Entity("Feeder.Infrastructure.Persistence.DeviceStatusRow", b =>
+                {
+                    b.Property<string>("DeviceId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<decimal?>("CalibrationFactor")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTimeOffset?>("DeviceTimestamp")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Firmware")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<bool>("IsLastWill")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("LastTareAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int?>("Rssi")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("TimeSynced")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("UptimeSeconds")
+                        .HasColumnType("int");
+
+                    b.HasKey("DeviceId");
+
+                    b.ToTable("DeviceStatuses", (string)null);
+                });
+
             modelBuilder.Entity("Feeder.Infrastructure.Persistence.MealRow", b =>
                 {
                     b.Property<long>("Id")
