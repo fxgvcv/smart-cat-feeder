@@ -14,4 +14,4 @@ Prefer managed identity for Azure connections. Persistence uses EF Core. The MQT
 
 SQL persistence is implemented. Messaging and the clock are not.
 
-`AddFeederInfrastructure(services, connectionString)` registers the DbContext and the ingestion write ports as scoped services.
+`AddFeederInfrastructure(services, connectionString)` registers the DbContext, ingestion write ports, and `IMealReadRepository` as scoped services.

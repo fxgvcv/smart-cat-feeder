@@ -27,7 +27,7 @@ public sealed class McpProtocolTests : IClassFixture<McpProtocolTests.FeederMcpF
         await using var session = await ConnectAsync();
         var tools = await session.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        var tool = Assert.Single(tools);
+        var tool = Assert.Single(tools, item => item.Name == "get_device_status");
         Assert.Equal("get_device_status", tool.Name);
         Assert.Equal(DeviceStatusTools.ToolDescription, tool.Description);
         Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint);
@@ -42,6 +42,65 @@ public sealed class McpProtocolTests : IClassFixture<McpProtocolTests.FeederMcpF
                 required.EnumerateArray().Select(item => item.GetString()),
                 name => name == "device_id");
         }
+    }
+
+    [Fact]
+    public async Task Tools_list_exposes_get_meals_as_read_only()
+    {
+        await using var session = await ConnectAsync();
+        var tools = await session.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        var tool = Assert.Single(tools, item => item.Name == "get_meals");
+        Assert.Equal(MealTools.ToolDescription, tool.Description);
+        Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint);
+        Assert.Contains(
+            "Counts meals of 5 g or more. Small nibbles more than 5 minutes apart are not counted as meals (accepted in v1). Meal end times have 5-minute resolution.",
+            tool.Description,
+            StringComparison.Ordinal);
+
+        var schema = tool.ProtocolTool.InputSchema;
+        Assert.Equal("object", schema.GetProperty("type").GetString());
+        var properties = schema.GetProperty("properties");
+        Assert.True(properties.TryGetProperty("device_id", out var deviceId));
+        AssertDeviceIdSchemaType(deviceId.GetProperty("type"));
+        Assert.True(properties.TryGetProperty("date", out var date));
+        AssertDeviceIdSchemaType(date.GetProperty("type"));
+        Assert.True(properties.TryGetProperty("to_date", out var toDate));
+        AssertDeviceIdSchemaType(toDate.GetProperty("type"));
+        if (schema.TryGetProperty("required", out var required))
+        {
+            var names = required.EnumerateArray().Select(item => item.GetString()).ToList();
+            Assert.DoesNotContain(names, name => name == "device_id");
+            Assert.DoesNotContain(names, name => name == "date");
+            Assert.DoesNotContain(names, name => name == "to_date");
+        }
+    }
+
+    [Fact]
+    public async Task Tools_call_returns_structured_meals_for_today()
+    {
+        await using var session = await ConnectAsync();
+        var result = await session.Client.CallToolAsync(
+            "get_meals",
+            new Dictionary<string, object?>(),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.NotEqual(true, result.IsError);
+        Assert.NotNull(result.StructuredContent);
+        var structured = result.StructuredContent.Value;
+        Assert.Equal("feeder-01", structured.GetProperty("device_id").GetString());
+        Assert.Equal("America/Sao_Paulo", structured.GetProperty("time_zone").GetString());
+        Assert.Equal("2026-12-21", structured.GetProperty("today_local").GetString());
+        Assert.Equal("2026-12-21", structured.GetProperty("from_date").GetString());
+        Assert.Equal("2026-12-21", structured.GetProperty("to_date").GetString());
+        Assert.Equal(1, structured.GetProperty("meal_count").GetInt32());
+        Assert.Equal(12.0m, structured.GetProperty("total_grams").GetDecimal());
+        var meals = structured.GetProperty("meals");
+        Assert.Equal(1, meals.GetArrayLength());
+        Assert.Equal(12.0m, meals[0].GetProperty("consumed_grams").GetDecimal());
+        Assert.Equal(
+            "feeder-01 ate 12.0 g across 1 meal on 2026-12-21.",
+            Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
     }
 
     [Fact]
@@ -126,6 +185,7 @@ public sealed class McpProtocolTests : IClassFixture<McpProtocolTests.FeederMcpF
                 "ConnectionStrings:FeederSql",
                 "Server=tcp:localhost,1433;Initial Catalog=feeder;Authentication=Active Directory Managed Identity;");
             builder.UseSetting("Mcp:DefaultDeviceId", "feeder-01");
+            builder.UseSetting("Feeder:TimeZone", "America/Sao_Paulo");
 
             var statuses = Substitute.For<IDeviceStatusRepository>();
             statuses.GetAsync("feeder-01", Arg.Any<CancellationToken>())
@@ -141,10 +201,26 @@ public sealed class McpProtocolTests : IClassFixture<McpProtocolTests.FeederMcpF
                     TimeSynced: true,
                     DeviceTimestamp: Now.AddSeconds(-30)));
 
+            var meals = Substitute.For<IMealReadRepository>();
+            meals.ListAsync(
+                    "feeder-01",
+                    Arg.Any<DateTimeOffset>(),
+                    Arg.Any<DateTimeOffset>(),
+                    Arg.Any<CancellationToken>())
+                .Returns(
+                [
+                    new StoredMeal(
+                        Now,
+                        Now.AddMinutes(8),
+                        12.0m)
+                ]);
+
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IDeviceStatusRepository>();
                 services.AddSingleton(statuses);
+                services.RemoveAll<IMealReadRepository>();
+                services.AddSingleton(meals);
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));
             });

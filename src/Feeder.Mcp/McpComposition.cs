@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Feeder.Mcp;
 
 /// <summary>
-/// Registers the presence query, SQL adapters, clock, and MCP options.
+/// Registers meal and presence queries, SQL adapters, clock, time zone, and MCP options.
 /// </summary>
 public static class McpComposition
 {
@@ -43,7 +43,11 @@ public static class McpComposition
 
         services.AddSingleton(mcpOptions);
 
+        var timeZone = FeederTimeZone.Resolve(configuration[FeederTimeZone.ConfigurationKey]);
+        services.AddSingleton(timeZone);
+
         services.AddScoped<GetDevicePresence>();
+        services.AddScoped<GetMeals>();
         services.AddFeederInfrastructure(connectionString);
         return services;
     }
