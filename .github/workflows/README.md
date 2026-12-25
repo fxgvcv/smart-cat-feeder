@@ -11,7 +11,7 @@ Jobs:
 - **Build and test** — restore, build, and `dotnet test` with per-project coverage XML. Infrastructure integration tests start a SQL Server container; Docker is available on `ubuntu-latest`.
 - **SonarQube Cloud** — SonarScanner for .NET with coverage import and quality-gate wait. The same `dotnet test` coverage run includes Infrastructure integration tests.
 - **Snyk Open Source** — `snyk test` on the solution NuGet graph, high severity and above. A following report-only step repeats the scan with `--severity-threshold=low`, never fails the job, and writes findings to the job summary.
-- **Snyk IaC** — compile `infra/` Bicep to ARM JSON, then `snyk iac test`, high severity and above. A following report-only step repeats the scan with `--severity-threshold=low`, never fails the job, and writes findings to the job summary.
+- **Snyk IaC** — compile `infra/` Bicep to ARM JSON, then `snyk iac test` with `--policy-path=.snyk`, high severity and above. A following report-only step repeats the scan with `--severity-threshold=low`, never fails the job, and writes findings to the job summary. The repo-root `.snyk` file ignores accepted IaC findings; CI passes `--policy-path` because the scan target is `tmp/snyk-arm`.
 
 Required configuration (never commit values):
 

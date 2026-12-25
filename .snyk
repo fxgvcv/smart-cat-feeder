@@ -7,20 +7,11 @@ ignore:
     - 'modules/function-app.json > *':
         reason: Flex Consumption has no fixed instance count; scaling is automatic.
         expires: '2027-12-25T00:00:00.000Z'
-    - 'tmp/snyk-arm/modules/function-app.json > *':
-        reason: Flex Consumption has no fixed instance count; scaling is automatic.
-        expires: '2027-12-25T00:00:00.000Z'
   SNYK-CC-AZURE-649:
     - 'modules/function-app.json > *':
         reason: The Functions storage only holds the deployment package and Event Hubs checkpoints; losing it means redelivery, which ingestion handles idempotently. GRS is not worth the cost.
         expires: '2027-12-25T00:00:00.000Z'
-    - 'tmp/snyk-arm/modules/function-app.json > *':
-        reason: The Functions storage only holds the deployment package and Event Hubs checkpoints; losing it means redelivery, which ingestion handles idempotently. GRS is not worth the cost.
-        expires: '2027-12-25T00:00:00.000Z'
   SNYK-CC-TF-162:
     - 'modules/function-app.json > *':
-        reason: No HTTP endpoints on ingestion; commands Function auth is decided in Slice 4.
-        expires: '2027-12-25T00:00:00.000Z'
-    - 'tmp/snyk-arm/modules/function-app.json > *':
         reason: No HTTP endpoints on ingestion; commands Function auth is decided in Slice 4.
         expires: '2027-12-25T00:00:00.000Z'
