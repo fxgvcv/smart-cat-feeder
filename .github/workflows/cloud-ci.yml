@@ -270,7 +270,9 @@ jobs:
             echo "SNYK_TOKEN must be configured."
             exit 1
           fi
-          snyk iac test tmp/snyk-arm --severity-threshold=high
+          # CI scans compiled ARM JSON under tmp/snyk-arm, so load the repo-root
+          # .snyk policy explicitly. https://docs.snyk.io/developer-tools/snyk-cli/commands/iac-test
+          snyk iac test tmp/snyk-arm --severity-threshold=high --policy-path=.snyk
 
       - name: Snyk IaC test report-only
         continue-on-error: true
@@ -284,7 +286,7 @@ jobs:
           fi
           json="${RUNNER_TEMP}/snyk-iac-low.json"
           set +e
-          snyk iac test tmp/snyk-arm --severity-threshold=low --json-file-output="${json}"
+          snyk iac test tmp/snyk-arm --severity-threshold=low --json-file-output="${json}" --policy-path=.snyk
           snyk_exit=$?
           set -e
           SNYK_SCAN_KIND=iac SNYK_JSON_PATH="${json}" python3 - <<'PY'
