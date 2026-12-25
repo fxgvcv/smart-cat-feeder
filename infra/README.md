@@ -116,3 +116,13 @@ Do not run `az deployment` unless an explicit deploy task asks for it.
 ## MQTT routing
 
 See [`modules/eventgrid.README.md`](modules/eventgrid.README.md). Short version: Bicep wires MQTT → custom Event Grid topic → Event Hubs push subscription. Namespace-topic routing needs a two-step update and is documented there as a follow-up.
+
+## Accepted IaC findings
+
+These Snyk IaC findings are accepted in [`.snyk`](../.snyk) until 2027-12-25. SQL extended auditing (`SNYK-CC-TF-167`) is left unchanged and is planned for Slice 6.
+
+| Rule id | Title | Path | Reason |
+|---|---|---|---|
+| SNYK-CC-AZURE-618 | Use two or more App Service Plan instances | `modules/function-app.json` | Flex Consumption has no fixed instance count; scaling is automatic. |
+| SNYK-CC-AZURE-649 | Storage Account geo-replication disabled | `modules/function-app.json` | The Functions storage only holds the deployment package and Event Hubs checkpoints; losing it means redelivery, which ingestion handles idempotently. GRS is not worth the cost. |
+| SNYK-CC-TF-162 | App Service mutual TLS disabled | `modules/function-app.json` | No HTTP endpoints on ingestion; commands Function auth is decided in Slice 4. |
