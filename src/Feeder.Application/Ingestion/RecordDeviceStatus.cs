@@ -6,6 +6,9 @@ namespace Feeder.Application.Ingestion;
 /// <summary>
 /// Stores a device status when its Event Hubs enqueue time is newer than the row already stored.
 /// Older or equal enqueue times are ignored (redelivery-safe). One <see cref="IUnitOfWork.SaveChangesAsync"/> per call when stored.
+/// A Last Will that arrives after a stored status keeps that row's informative fields and updates only
+/// <see cref="DeviceStatus.IsLastWill"/> and <see cref="DeviceStatus.LastSeenAt"/>. A Last Will for a never-seen
+/// device is stored as received (informative fields null).
 /// </summary>
 public sealed class RecordDeviceStatus
 {
@@ -41,12 +44,22 @@ public sealed class RecordDeviceStatus
                 nameof(status));
         }
 
-        var toStore = status with { LastSeenAt = enqueuedAt };
+        var incoming = status with { LastSeenAt = enqueuedAt };
 
         var stored = await _statuses.GetAsync(deviceId, cancellationToken).ConfigureAwait(false);
-        if (stored is not null && toStore.LastSeenAt <= stored.LastSeenAt)
+        if (stored is not null && incoming.LastSeenAt <= stored.LastSeenAt)
         {
             return;
+        }
+
+        var toStore = incoming;
+        if (incoming.IsLastWill && stored is not null)
+        {
+            toStore = stored with
+            {
+                LastSeenAt = incoming.LastSeenAt,
+                IsLastWill = true
+            };
         }
 
         _statuses.Upsert(toStore);

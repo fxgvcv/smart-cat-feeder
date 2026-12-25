@@ -8,7 +8,7 @@ MCP server in C#, packaged with Docker and hosted on Azure Container Apps.
 - **Read only** from SQL via Application queries
 - Tare the scale via HTTP to the Commands Function; poll `GetTareResult` for up to 10 s (not in this slice)
 
-This slice hosts Streamable HTTP (`ModelContextProtocol.AspNetCore`) and the read-only tool `get_device_status`. There is no authentication. In Development the process listens on `http://127.0.0.1:5080` only.
+This slice hosts Streamable HTTP (`ModelContextProtocol.AspNetCore`) and the read-only tool `get_device_status`. There is no authentication. In Development the process listens on `http://127.0.0.1:5080` only. `appsettings.Development.json` sets `AllowedHosts` to `localhost;127.0.0.1` so a foreign `Host` header is rejected (DNS rebinding). The production host list is decided with authentication in Slice 6.
 
 ## Run locally
 
@@ -71,4 +71,6 @@ Example only. Copy into a local `.cursor/mcp.json` if you want Cursor to use thi
 
 Read-only. Calls Application `GetDevicePresence`. Optional `device_id` (`feeder-NN`) defaults to `Mcp:DefaultDeviceId`. An unknown device is not an error: `presence` is `unknown`.
 
-Structured fields: `device_id`, `presence` (`online` / `offline` / `unknown`), `reason` (`last_will` / `silent` / `never_seen` / `null`), `last_seen_at` (UTC ISO 8601), `seconds_since_last_seen`, `firmware`, `is_simulator` (`true` when firmware contains `+sim`), `rssi_dbm`, `uptime_seconds`.
+Structured fields: `device_id`, `presence` (`online` / `offline` / `unknown`), `reason` (`last_will` / `silent` / `never_seen` / `null`), `last_seen_at` (UTC ISO 8601), `seconds_since_last_seen`, `firmware`, `is_simulator` (`true` when firmware contains `+sim`), `rssi_dbm`, `uptime_seconds`, `offline_after_seconds` (from `Presence:OfflineAfterSeconds`, default 600).
+
+Offline silence means no status message within that configured window. A Last Will keeps the last known firmware and other informative fields when a prior status exists, so `is_simulator` can stay true after a simulator crash.

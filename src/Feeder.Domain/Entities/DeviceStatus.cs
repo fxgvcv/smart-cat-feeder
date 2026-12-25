@@ -3,7 +3,8 @@ namespace Feeder.Domain.Entities;
 /// <summary>
 /// Last status message retained for a device.
 /// <see cref="LastSeenAt"/> is the Event Hubs enqueue time of that message.
-/// Informative contract fields are null for Last Will payloads.
+/// Incoming Last Will payloads carry null informative fields. After a stored status exists,
+/// Application keeps those fields and sets <see cref="IsLastWill"/>.
 /// </summary>
 public sealed record DeviceStatus(
     string DeviceId,

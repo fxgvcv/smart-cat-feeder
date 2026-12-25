@@ -64,9 +64,23 @@ public sealed class McpProtocolTests : IClassFixture<McpProtocolTests.FeederMcpF
         Assert.Equal(-61, structured.GetProperty("rssi_dbm").GetInt32());
         Assert.Equal(12, structured.GetProperty("uptime_seconds").GetInt32());
         Assert.Equal(30, structured.GetProperty("seconds_since_last_seen").GetInt32());
+        Assert.Equal(600, structured.GetProperty("offline_after_seconds").GetInt32());
         Assert.Equal(
             "feeder-01 is online.",
             Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+    }
+
+    [Fact]
+    public async Task Request_with_foreign_Host_header_is_rejected()
+    {
+        var client = _factory.CreateClient();
+        var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
+        request.Headers.Host = "evil.example";
+        request.Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
+
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     private static void AssertDeviceIdSchemaType(JsonElement type)

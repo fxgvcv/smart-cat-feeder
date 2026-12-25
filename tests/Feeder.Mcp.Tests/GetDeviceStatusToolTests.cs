@@ -2,6 +2,7 @@ using System.Text.Json;
 using Feeder.Application.Abstractions;
 using Feeder.Application.Queries;
 using Feeder.Domain.Entities;
+using Feeder.Domain.Services;
 using Feeder.Mcp;
 using Feeder.Mcp.Tools;
 using Microsoft.Extensions.Time.Testing;
@@ -40,6 +41,7 @@ public sealed class GetDeviceStatusToolTests
         Assert.False(result.IsSimulator);
         Assert.Equal(-61, result.RssiDbm);
         Assert.Equal(3600, result.UptimeSeconds);
+        Assert.Equal(600, result.OfflineAfterSeconds);
         Assert.Equal("feeder-01 is online.", Text(call));
     }
 
@@ -76,7 +78,10 @@ public sealed class GetDeviceStatusToolTests
         Assert.Equal("offline", result.Presence);
         Assert.Equal("silent", result.Reason);
         Assert.Equal(600, result.SecondsSinceLastSeen);
-        Assert.Equal("feeder-01 is offline: no status for 10 minutes.", Text(call));
+        Assert.Equal(
+            "feeder-01 is offline: no status message within the configured offline window (offline_after_seconds, 600 by default).",
+            Text(call));
+        Assert.Equal(600, result.OfflineAfterSeconds);
     }
 
     [Fact]
@@ -141,6 +146,23 @@ public sealed class GetDeviceStatusToolTests
         Assert.Equal("online", result.Presence);
     }
 
+    [Fact]
+    public async Task Last_Will_after_crash_keeps_is_simulator_when_firmware_is_retained()
+    {
+        var harness = new Harness();
+        harness.Statuses.GetAsync(DeviceId, Arg.Any<CancellationToken>())
+            .Returns(LastWill(Now.AddSeconds(-8), firmware: "0.1.0+sim"));
+
+        var result = Read(await harness.CallAsync());
+
+        Assert.Equal("offline", result.Presence);
+        Assert.Equal("last_will", result.Reason);
+        Assert.Equal("0.1.0+sim", result.Firmware);
+        Assert.True(result.IsSimulator);
+        Assert.Equal(-61, result.RssiDbm);
+        Assert.Equal(3600, result.UptimeSeconds);
+    }
+
     private static DeviceStatus Online(
         DateTimeOffset lastSeenAt,
         string firmware,
@@ -157,18 +179,20 @@ public sealed class GetDeviceStatusToolTests
             TimeSynced: true,
             DeviceTimestamp: lastSeenAt);
 
-    private static DeviceStatus LastWill(DateTimeOffset lastSeenAt) =>
+    private static DeviceStatus LastWill(
+        DateTimeOffset lastSeenAt,
+        string? firmware = null) =>
         new(
             DeviceId,
             lastSeenAt,
             IsLastWill: true,
-            Firmware: null,
-            UptimeSeconds: null,
-            Rssi: null,
-            CalibrationFactor: null,
-            LastTareAt: null,
-            TimeSynced: null,
-            DeviceTimestamp: null);
+            Firmware: firmware,
+            UptimeSeconds: firmware is null ? null : 3600,
+            Rssi: firmware is null ? null : -61,
+            CalibrationFactor: firmware is null ? null : -7050.0m,
+            LastTareAt: firmware is null ? null : lastSeenAt.AddHours(-1),
+            TimeSynced: firmware is null ? null : true,
+            DeviceTimestamp: firmware is null ? null : lastSeenAt);
 
     private static DeviceStatusResult Read(CallToolResult call)
     {
@@ -189,7 +213,8 @@ public sealed class GetDeviceStatusToolTests
             Tools = new DeviceStatusTools(
                 presence,
                 Clock,
-                new McpOptions { DefaultDeviceId = defaultDeviceId });
+                new McpOptions { DefaultDeviceId = defaultDeviceId },
+                new PresenceThresholds());
         }
 
         public IDeviceStatusRepository Statuses { get; } = Substitute.For<IDeviceStatusRepository>();

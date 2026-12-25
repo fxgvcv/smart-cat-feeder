@@ -14,4 +14,5 @@ public sealed record DeviceStatusResult(
     [property: JsonPropertyName("firmware")] string? Firmware,
     [property: JsonPropertyName("is_simulator")] bool IsSimulator,
     [property: JsonPropertyName("rssi_dbm")] int? RssiDbm,
-    [property: JsonPropertyName("uptime_seconds")] int? UptimeSeconds);
+    [property: JsonPropertyName("uptime_seconds")] int? UptimeSeconds,
+    [property: JsonPropertyName("offline_after_seconds")] int OfflineAfterSeconds);

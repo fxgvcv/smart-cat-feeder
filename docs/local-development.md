@@ -308,7 +308,7 @@ dotnet run --project simulator/Feeder.Simulator -- \
   --crash-after-seconds 15
 ```
 
-After the simulator exits, call `get_device_status` again. Expect `presence` `offline` and `reason` `last_will`.
+After the simulator exits, call `get_device_status` again. Expect `presence` `offline` and `reason` `last_will`. Firmware from the last status is kept (`0.1.0+sim` for the simulator), so `is_simulator` stays `true`.
 
 More MCP host notes: [`src/Feeder.Mcp/README.md`](../src/Feeder.Mcp/README.md). More simulator flags: [`simulator/README.md`](../simulator/README.md).
 

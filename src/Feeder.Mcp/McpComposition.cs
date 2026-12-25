@@ -1,4 +1,3 @@
-using Feeder.Application.Ingestion;
 using Feeder.Application.Queries;
 using Feeder.Infrastructure;
 using Microsoft.Extensions.Configuration;
@@ -43,12 +42,6 @@ public static class McpComposition
         }
 
         services.AddSingleton(mcpOptions);
-
-        var presenceWarning = PresenceThresholdsBinding.NonDefaultWarning(presenceThresholds);
-        if (presenceWarning is not null)
-        {
-            Console.Error.WriteLine($"warn: {presenceWarning}");
-        }
 
         services.AddScoped<GetDevicePresence>();
         services.AddFeederInfrastructure(connectionString);

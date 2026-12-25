@@ -18,7 +18,7 @@ public sealed class DeviceStatusTools
     internal const string ToolDescription =
         "Answers whether a cat feeder is online. " +
         "Returns presence online, offline, or unknown, plus last-seen time, firmware, RSSI, and uptime. " +
-        "offline means a Last Will was received, or no status message arrived for 10 minutes. " +
+        "offline means a Last Will was received, or no status message within the configured offline window (offline_after_seconds, 600 by default). " +
         "unknown means the device has never been seen. " +
         "Optional device_id defaults to the configured feeder (feeder-01 unless overridden) and must match feeder-NN.";
 
@@ -30,18 +30,22 @@ public sealed class DeviceStatusTools
     private readonly GetDevicePresence _getDevicePresence;
     private readonly TimeProvider _timeProvider;
     private readonly McpOptions _options;
+    private readonly PresenceThresholds _thresholds;
 
     public DeviceStatusTools(
         GetDevicePresence getDevicePresence,
         TimeProvider timeProvider,
-        McpOptions options)
+        McpOptions options,
+        PresenceThresholds thresholds)
     {
         ArgumentNullException.ThrowIfNull(getDevicePresence);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(thresholds);
         _getDevicePresence = getDevicePresence;
         _timeProvider = timeProvider;
         _options = options;
+        _thresholds = thresholds;
     }
 
     [McpServerTool(Name = "get_device_status", ReadOnly = true, UseStructuredContent = true, OutputSchemaType = typeof(DeviceStatusResult))]
@@ -62,7 +66,7 @@ public sealed class DeviceStatusTools
             .ExecuteAsync(deviceId, cancellationToken)
             .ConfigureAwait(false);
 
-        var result = Map(deviceId, presence, _timeProvider.GetUtcNow());
+        var result = Map(deviceId, presence, _timeProvider.GetUtcNow(), _thresholds.OfflineAfterSeconds);
         var structured = JsonSerializer.SerializeToElement(result, StructuredJson);
 
         return new CallToolResult
@@ -72,7 +76,11 @@ public sealed class DeviceStatusTools
         };
     }
 
-    internal static DeviceStatusResult Map(string deviceId, DevicePresenceResult presence, DateTimeOffset now)
+    internal static DeviceStatusResult Map(
+        string deviceId,
+        DevicePresenceResult presence,
+        DateTimeOffset now,
+        int offlineAfterSeconds)
     {
         int? secondsSinceLastSeen = null;
         string? lastSeenAt = null;
@@ -94,7 +102,8 @@ public sealed class DeviceStatusTools
             firmware,
             firmware is not null && firmware.Contains("+sim", StringComparison.Ordinal),
             presence.Rssi,
-            presence.UptimeSeconds);
+            presence.UptimeSeconds,
+            offlineAfterSeconds);
     }
 
     internal static string FormatText(DeviceStatusResult result)
@@ -103,7 +112,8 @@ public sealed class DeviceStatusTools
         {
             "online" => $"{result.DeviceId} is online.",
             "offline" when result.Reason == "last_will" => $"{result.DeviceId} is offline: Last Will.",
-            "offline" when result.Reason == "silent" => $"{result.DeviceId} is offline: no status for 10 minutes.",
+            "offline" when result.Reason == "silent" =>
+                $"{result.DeviceId} is offline: no status message within the configured offline window (offline_after_seconds, 600 by default).",
             "offline" => $"{result.DeviceId} is offline.",
             "unknown" => $"{result.DeviceId} is unknown: never seen.",
             _ => $"{result.DeviceId} presence is {result.Presence}."
