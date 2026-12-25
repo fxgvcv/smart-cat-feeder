@@ -17,8 +17,3 @@ builder.Services
 var app = builder.Build();
 app.MapMcp("/mcp");
 app.Run();
-
-/// <summary>
-/// Entry point exposed for <c>WebApplicationFactory</c> in <c>Feeder.Mcp.Tests</c>.
-/// </summary>
-public partial class Program;
