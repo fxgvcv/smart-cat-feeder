@@ -69,6 +69,38 @@ public sealed class McpCompositionTests
             descriptor => descriptor.ServiceType == typeof(IHostedService)
                 && descriptor.ImplementationType == typeof(PresenceThresholdsWarningService));
         Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(TimeProvider));
+
+        var timeZone = Assert.IsType<TimeZoneInfo>(
+            Assert.Single(services, descriptor => descriptor.ServiceType == typeof(TimeZoneInfo))
+                .ImplementationInstance);
+        Assert.Equal("America/Sao_Paulo", timeZone.Id);
+    }
+
+    [Fact]
+    public void Invalid_Feeder_TimeZone_fails_startup()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:FeederSql"] =
+                    "Server=tcp:localhost,1433;Initial Catalog=feeder;Authentication=Active Directory Managed Identity;",
+                ["Feeder:TimeZone"] = "Not/A_Real_Zone"
+            })
+            .Build();
+        var services = new ServiceCollection();
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => services.AddMcpServices(configuration));
+
+        Assert.Contains("Feeder:TimeZone", error.Message, StringComparison.Ordinal);
+        Assert.Contains("Not/A_Real_Zone", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Missing_Feeder_TimeZone_defaults_to_America_Sao_Paulo()
+    {
+        var timeZone = FeederTimeZone.Resolve(null);
+        Assert.Equal("America/Sao_Paulo", timeZone.Id);
     }
 
     [Fact]

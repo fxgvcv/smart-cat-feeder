@@ -12,6 +12,7 @@ internal sealed class PersistenceHarness : IAsyncDisposable
         FeedingEvents = new FeedingEventRepository(db);
         DetectorStates = new DetectorStateRepository(db);
         DeviceStatuses = new DeviceStatusRepository(db);
+        MealReads = new MealReadRepository(db);
         UnitOfWork = new UnitOfWork(db, Readings);
     }
 
@@ -24,6 +25,8 @@ internal sealed class PersistenceHarness : IAsyncDisposable
     public DetectorStateRepository DetectorStates { get; }
 
     public DeviceStatusRepository DeviceStatuses { get; }
+
+    public MealReadRepository MealReads { get; }
 
     public UnitOfWork UnitOfWork { get; }
 
