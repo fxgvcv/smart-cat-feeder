@@ -243,7 +243,74 @@ Leave the process running after it prints the freeze line (MQTT stay-alive conti
 
 Restore `Presence__OfflineAfterSeconds` to `600` (or remove the override) when you are done.
 
-More simulator flags: [`simulator/README.md`](../simulator/README.md).
+## MCP `get_device_status`
+
+The MCP server reads presence through Application `GetDevicePresence`. It does not write SQL. Development listens on `http://127.0.0.1:5080` only. There is no authentication.
+
+1. Keep the compose stack and Ingestion Function running (steps 2–4).
+2. Put the SQL password in user secrets or the environment. `src/Feeder.Mcp/appsettings.Development.json` has a `<password>` placeholder only:
+
+```bash
+export ConnectionStrings__FeederSql="Server=127.0.0.1,1433;Database=Feeder;User Id=sa;Password=<password>;TrustServerCertificate=True;Encrypt=True"
+```
+
+3. Start the MCP server:
+
+```bash
+dotnet run --project src/Feeder.Mcp
+```
+
+4. List tools and call `get_device_status` with MCP Inspector:
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://127.0.0.1:5080/mcp --method tools/list
+npx @modelcontextprotocol/inspector --cli http://127.0.0.1:5080/mcp --method tools/call --tool-name get_device_status
+```
+
+Cursor example (local only; do not commit a live `.cursor/mcp.json` if it would hold secrets):
+
+```json
+{
+  "mcpServers": {
+    "smart-cat-feeder": {
+      "url": "http://127.0.0.1:5080/mcp"
+    }
+  }
+}
+```
+
+### Online
+
+Run the idle simulator, then call `get_device_status`. Expect `presence` `online` for `feeder-01`. Simulator firmware contains `+sim`, so `is_simulator` is `true`.
+
+```bash
+dotnet run --project simulator/Feeder.Simulator -- \
+  --scenario idle \
+  --device feeder-01 \
+  --host 127.0.0.1 \
+  --port 1883 \
+  --speed 60 \
+  --heartbeat-seconds 5
+```
+
+### Last Will
+
+Stop the idle simulator if it is still running, then crash:
+
+```bash
+dotnet run --project simulator/Feeder.Simulator -- \
+  --scenario idle \
+  --device feeder-01 \
+  --host 127.0.0.1 \
+  --port 1883 \
+  --speed 60 \
+  --heartbeat-seconds 5 \
+  --crash-after-seconds 15
+```
+
+After the simulator exits, call `get_device_status` again. Expect `presence` `offline` and `reason` `last_will`.
+
+More MCP host notes: [`src/Feeder.Mcp/README.md`](../src/Feeder.Mcp/README.md). More simulator flags: [`simulator/README.md`](../simulator/README.md).
 
 ## What differs from the cloud
 
