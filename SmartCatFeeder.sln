@@ -41,6 +41,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LocalEventGrid", "tools\loc
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LocalEventGrid.Tests", "tools\local-event-grid.tests\LocalEventGrid.Tests.csproj", "{F7889EA3-E044-47CD-8F46-7171AF98A892}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Feeder.Mcp.Tests", "tests\Feeder.Mcp.Tests\Feeder.Mcp.Tests.csproj", "{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -231,6 +233,18 @@ Global
 		{F7889EA3-E044-47CD-8F46-7171AF98A892}.Release|x64.Build.0 = Release|Any CPU
 		{F7889EA3-E044-47CD-8F46-7171AF98A892}.Release|x86.ActiveCfg = Release|Any CPU
 		{F7889EA3-E044-47CD-8F46-7171AF98A892}.Release|x86.Build.0 = Release|Any CPU
+		{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2}.Debug|x64.Build.0 = Debug|Any CPU
+		{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2}.Debug|x86.Build.0 = Debug|Any CPU
+		{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2}.Release|x64.ActiveCfg = Release|Any CPU
+		{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2}.Release|x64.Build.0 = Release|Any CPU
+		{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2}.Release|x86.ActiveCfg = Release|Any CPU
+		{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -251,5 +265,6 @@ Global
 		{0867B7F2-BE97-4A07-9FBA-F7744CFAC00A} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{DF44E7A6-B7C0-488B-BB26-B7B4ED61A3C1} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{F7889EA3-E044-47CD-8F46-7171AF98A892} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
+		{9CE53033-2B69-4FEE-B4D2-8B15AA6C3DF2} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

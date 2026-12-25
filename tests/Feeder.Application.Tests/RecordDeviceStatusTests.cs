@@ -69,7 +69,55 @@ public sealed class RecordDeviceStatusTests
         harness.Statuses.Received(1).Upsert(Arg.Is<DeviceStatus>(s =>
             s.IsLastWill
             && s.LastSeenAt == T0.AddSeconds(1)
-            && s.Firmware == null));
+            && s.Firmware == "0.1.1"
+            && s.UptimeSeconds == 120
+            && s.Rssi == -55
+            && s.CalibrationFactor == -7050.0m
+            && s.LastTareAt == T0.AddHours(-1)
+            && s.TimeSynced == true
+            && s.DeviceTimestamp == T0));
+        await harness.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Last_Will_after_a_normal_status_keeps_the_firmware()
+    {
+        var harness = new Harness();
+        harness.Statuses.GetAsync(DeviceId, Arg.Any<CancellationToken>())
+            .Returns(Online(T0, firmware: "0.1.0+sim"));
+
+        var lastWill = LastWill(T0.AddSeconds(1));
+        await harness.ExecuteAsync(lastWill, T0.AddSeconds(1));
+
+        harness.Statuses.Received(1).Upsert(Arg.Is<DeviceStatus>(s =>
+            s.IsLastWill
+            && s.LastSeenAt == T0.AddSeconds(1)
+            && s.Firmware == "0.1.0+sim"
+            && s.UptimeSeconds == 120
+            && s.Rssi == -55));
+        await harness.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Last_Will_for_a_never_seen_device_stores_only_the_Last_Will()
+    {
+        var harness = new Harness();
+        harness.Statuses.GetAsync(DeviceId, Arg.Any<CancellationToken>())
+            .Returns((DeviceStatus?)null);
+
+        var lastWill = LastWill(T0);
+        await harness.ExecuteAsync(lastWill, T0);
+
+        harness.Statuses.Received(1).Upsert(Arg.Is<DeviceStatus>(s =>
+            s.IsLastWill
+            && s.LastSeenAt == T0
+            && s.Firmware == null
+            && s.UptimeSeconds == null
+            && s.Rssi == null
+            && s.CalibrationFactor == null
+            && s.LastTareAt == null
+            && s.TimeSynced == null
+            && s.DeviceTimestamp == null));
         await harness.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -98,6 +146,19 @@ public sealed class RecordDeviceStatusTests
             LastTareAt: lastSeenAt.AddHours(-1),
             TimeSynced: true,
             DeviceTimestamp: lastSeenAt);
+
+    private static DeviceStatus LastWill(DateTimeOffset lastSeenAt) =>
+        new(
+            DeviceId,
+            lastSeenAt,
+            IsLastWill: true,
+            Firmware: null,
+            UptimeSeconds: null,
+            Rssi: null,
+            CalibrationFactor: null,
+            LastTareAt: null,
+            TimeSynced: null,
+            DeviceTimestamp: null);
 
     private sealed class Harness
     {
