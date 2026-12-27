@@ -1,0 +1,29 @@
+{
+  "name": "smart-cat-feeder",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/dotnet:2": {
+      "version": "10.0.405"
+    },
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "6gb"
+  },
+  "remoteEnv": {
+    "PATH": "${containerEnv:PATH}:/home/vscode/.dotnet/tools"
+  },
+  "postCreateCommand": {
+    "func": "curl -fL --retry 5 --retry-all-errors -C - -o /tmp/func.zip https://cdn.functions.azure.com/public/4.0.317785/Azure.Functions.Cli.linux-x64.4.17.0.zip && sudo mkdir -p /opt/func && sudo unzip -qo /tmp/func.zip -d /opt/func && sudo chmod -R a+rX /opt/func && sudo find /opt/func -maxdepth 2 \\( -name func -o -name gozip \\) -exec chmod a+x {} + && sudo ln -sf /opt/func/func /usr/local/bin/func && rm /tmp/func.zip",
+    "dotnet": "dotnet tool install --global dotnet-ef --version 10.0.16 && dotnet restore"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csdevkit",
+        "ms-azuretools.vscode-azurefunctions"
+      ]
+    }
+  }
+}
