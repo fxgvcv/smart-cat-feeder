@@ -118,6 +118,18 @@ public sealed class DeviceEmulatorTests
     }
 
     [Fact]
+    public void LastTareTs_is_zero_until_ApplyTare()
+    {
+        var emulator = new DeviceEmulator(Boot, TimeSpan.FromMinutes(5));
+        Assert.Equal(0, emulator.LastTareTs);
+
+        var tareAt = Boot.AddSeconds(4);
+        emulator.ApplyTare(tareAt);
+
+        Assert.Equal(tareAt.ToUnixTimeMilliseconds(), emulator.LastTareTs);
+    }
+
+    [Fact]
     public void Last_will_payload_is_online_false_only()
     {
         Assert.Equal("""{"online":false}""", StatusPayload.LastWill.ToContractJson());

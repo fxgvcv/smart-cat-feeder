@@ -88,6 +88,20 @@ public sealed class HandleTareResultTests
         Assert.Equal("HX711_NOT_READY", stored.ErrorCode);
     }
 
+    [Fact]
+    public async Task Failed_result_without_error_stores_UNKNOWN()
+    {
+        var harness = new Harness();
+        var stored = Pending();
+        harness.Requests.GetAsync(RequestId, Arg.Any<CancellationToken>()).Returns(stored);
+
+        var outcome = await harness.ExecuteAsync(ok: false, error: null);
+
+        Assert.Equal(HandleTareResultOutcome.Applied, outcome);
+        Assert.Equal(TareRequestStatus.Failed, stored.Status);
+        Assert.Equal("UNKNOWN", stored.ErrorCode);
+    }
+
     private static TareRequest Pending() => new(RequestId, DeviceId, T0);
 
     private sealed class Harness

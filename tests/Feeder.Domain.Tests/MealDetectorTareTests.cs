@@ -88,6 +88,28 @@ public sealed class MealDetectorTareTests
         Assert.Equal(T0.AddSeconds(4), restored.ToSnapshot().LastTareAt);
     }
 
+    [Fact]
+    public void Unstable_tare_reading_clears_the_window_and_is_not_a_meal()
+    {
+        var detector = CreateDetector();
+        Process(detector, Stable(T0, 300.0m, sequence: 1));
+
+        var events = Process(
+            detector,
+            new WeightReading(
+                DeviceId,
+                T0.AddSeconds(10),
+                0.2m,
+                IsStable: false,
+                Sequence: 2,
+                LastTareAt: T0.AddSeconds(9)));
+
+        Assert.Empty(events);
+        Assert.False(detector.ToSnapshot().MealOpen);
+        Assert.Empty(detector.ToSnapshot().Window);
+        Assert.Equal(T0.AddSeconds(9), detector.ToSnapshot().LastTareAt);
+    }
+
     private static MealDetector CreateDetector() => new(DeviceId, Thresholds);
 
     private static IReadOnlyList<FeedingEvent> Process(MealDetector detector, WeightReading reading) =>

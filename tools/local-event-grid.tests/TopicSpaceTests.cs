@@ -87,6 +87,15 @@ public sealed class TopicSpaceTests
     }
 
     [Fact]
+    public void Commands_client_empty_topic_is_rejected()
+    {
+        var allowed = TopicSpace.TryAuthorizePublish("feeder-commands", string.Empty, out var reason);
+
+        Assert.False(allowed);
+        Assert.Contains("feeder-commands", reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Device_cannot_publish_cmd_tare()
     {
         var allowed = TopicSpace.TryAuthorizePublish(

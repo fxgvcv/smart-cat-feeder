@@ -55,4 +55,43 @@ public sealed class TareRequestPersistenceTests : IAsyncLifetime
         Assert.Equal(T0.AddSeconds(3), row.CompletedAt);
         Assert.Null(row.ErrorCode);
     }
+
+    [Fact]
+    public async Task Get_returns_null_when_the_request_is_missing()
+    {
+        await using var db = _sql.CreateContext();
+        var loaded = await new TareRequestRepository(db)
+            .GetAsync("missing-request-id", TestContext.Current.CancellationToken);
+        Assert.Null(loaded);
+    }
+
+    [Fact]
+    public async Task Update_loads_an_untracked_row_by_request_id()
+    {
+        const string requestId = "bbbbbbbb-cccc-dddd-eeee-ffffffffffff";
+        var request = new TareRequest(requestId, "feeder-01", T0);
+
+        await using (var db = _sql.CreateContext())
+        {
+            new TareRequestRepository(db).Add(request);
+            await new UnitOfWork(db, new ReadingRepository(db))
+                .SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using (var db = _sql.CreateContext())
+        {
+            var completed = new TareRequest(requestId, "feeder-01", T0);
+            completed.CompleteFailed(T0.AddSeconds(2), "HX711_NOT_READY");
+            db.ChangeTracker.Clear();
+            new TareRequestRepository(db).Update(completed);
+            await new UnitOfWork(db, new ReadingRepository(db))
+                .SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var verify = _sql.CreateContext();
+        var row = Assert.Single(await verify.TareRequests.ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("Failed", row.Status);
+        Assert.Equal("HX711_NOT_READY", row.ErrorCode);
+        Assert.Equal(T0.AddSeconds(2), row.CompletedAt);
+    }
 }

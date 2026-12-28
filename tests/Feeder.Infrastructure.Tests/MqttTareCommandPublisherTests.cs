@@ -4,6 +4,7 @@ using System.Text;
 using Feeder.Infrastructure.Messaging;
 using MQTTnet;
 using MQTTnet.Server;
+using NSubstitute;
 
 namespace Feeder.Infrastructure.Tests;
 
@@ -26,6 +27,77 @@ public sealed class MqttTareCommandPublisherTests
         Assert.Equal("feeder/feeder-01/cmd/tare", message.Topic);
         Assert.Equal("feeder-commands", message.ClientId);
         Assert.Equal("""{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}""", message.Payload);
+    }
+
+    [Fact]
+    public async Task Second_publish_reuses_the_open_connection()
+    {
+        await using var broker = await TestBroker.StartAsync();
+        await using var publisher = new MqttTareCommandPublisher(
+            new MqttBrokerOptions { Host = "127.0.0.1", Port = broker.Port });
+
+        await publisher.PublishAsync(
+            "feeder-01",
+            "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            TestContext.Current.CancellationToken);
+        await publisher.PublishAsync(
+            "feeder-01",
+            "bbbbbbbb-cccc-dddd-eeee-ffffffffffff",
+            TestContext.Current.CancellationToken);
+
+        var messages = await broker.WaitForAsync(2);
+        Assert.Equal(2, messages.Count);
+        Assert.Contains(messages, item => item.Payload.Contains("bbbbbbbb-cccc-dddd-eeee-ffffffffffff"));
+    }
+
+    [Fact]
+    public async Task Connect_failure_throws_when_the_broker_rejects_the_client()
+    {
+        var client = Substitute.For<IMqttClient>();
+        client.IsConnected.Returns(false);
+        client.ConnectAsync(Arg.Any<MqttClientOptions>(), Arg.Any<CancellationToken>())
+            .Returns(new MqttClientConnectResult
+            {
+                ResultCode = MqttClientConnectResultCode.NotAuthorized,
+                ReasonString = "denied"
+            });
+        await using var publisher = new MqttTareCommandPublisher(
+            new MqttBrokerOptions { Host = "127.0.0.1", Port = 1883, UseTls = true },
+            client,
+            ownsClient: false);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => publisher.PublishAsync(
+                "feeder-01",
+                "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                TestContext.Current.CancellationToken));
+        Assert.Contains("MQTT connect failed", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("NotAuthorized", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Publish_failure_throws_when_the_broker_rejects_the_message()
+    {
+        var client = Substitute.For<IMqttClient>();
+        client.IsConnected.Returns(true);
+        client.PublishAsync(Arg.Any<MqttApplicationMessage>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new MqttClientPublishResult(
+                    packetIdentifier: null,
+                    MqttClientPublishReasonCode.NotAuthorized,
+                    reasonString: "denied",
+                    userProperties: null));
+        await using var publisher = new MqttTareCommandPublisher(
+            new MqttBrokerOptions { Host = "127.0.0.1", Port = 1883 },
+            client,
+            ownsClient: false);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => publisher.PublishAsync(
+                "feeder-01",
+                "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                TestContext.Current.CancellationToken));
+        Assert.Contains("MQTT publish of cmd/tare failed", exception.Message, StringComparison.Ordinal);
     }
 
     private sealed class TestBroker : IAsyncDisposable

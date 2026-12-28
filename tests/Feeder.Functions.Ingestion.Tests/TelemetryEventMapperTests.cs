@@ -91,6 +91,93 @@ public sealed class TelemetryEventMapperTests
     }
 
     [Fact]
+    public void Telemetry_with_last_tare_ts_zero_leaves_LastTareAt_null()
+    {
+        var payload = """{"ts":1765890000123,"weight_g":0.2,"stable":true,"seq":1025,"last_tare_ts":0}""";
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.TelemetryWithData(payload),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Reading, result.Outcome);
+        Assert.Null(result.Reading!.Reading.LastTareAt);
+    }
+
+    [Theory]
+    [InlineData("""{"ts":1765890000123,"weight_g":0.2,"stable":true,"seq":1025,"last_tare_ts":"nope"}""")]
+    [InlineData("""{"ts":1765890000123,"weight_g":0.2,"stable":true,"seq":1025,"last_tare_ts":-1}""")]
+    public void Telemetry_with_invalid_last_tare_ts_is_invalid(string payload)
+    {
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.TelemetryWithData(payload),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
+        Assert.Null(result.Reading);
+    }
+
+    [Fact]
+    public void Telemetry_with_last_tare_ts_outside_range_is_invalid()
+    {
+        var payload =
+            """{"ts":1765890000123,"weight_g":0.2,"stable":true,"seq":1025,"last_tare_ts":9223372036854775807}""";
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.TelemetryWithData(payload),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
+        Assert.Null(result.Reading);
+    }
+
+    [Fact]
+    public void Failed_tare_result_maps_the_error_code()
+    {
+        var payload =
+            """{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","ok":false,"ts":1765890005000,"error":"HX711_NOT_READY"}""";
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.TelemetryWithData(payload, "feeder/feeder-01/cmd/tare/result"),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.TareResult, result.Outcome);
+        Assert.NotNull(result.TareResult);
+        Assert.False(result.TareResult.Ok);
+        Assert.Equal("HX711_NOT_READY", result.TareResult.Error);
+    }
+
+    [Theory]
+    [InlineData("not-json")]
+    [InlineData("[]")]
+    [InlineData("""{"request_id":"","ok":true,"ts":1765890005000}""")]
+    [InlineData("""{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeeex","ok":true,"ts":1765890005000}""")]
+    [InlineData("""{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","ts":1765890005000}""")]
+    [InlineData("""{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","ok":true}""")]
+    [InlineData("""{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","ok":false,"ts":1765890005000}""")]
+    [InlineData("""{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","ok":true,"ts":9223372036854775807}""")]
+    public void Invalid_tare_result_payloads_are_invalid(string payloadJson)
+    {
+        var result = TelemetryEventMapper.Map(
+            TareResultCloudEvent(payloadJson),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
+        Assert.Null(result.TareResult);
+    }
+
+    private static string TareResultCloudEvent(string payloadJson)
+    {
+        var encoded = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(payloadJson));
+        return $$"""
+        {
+          "specversion": "1.0",
+          "id": "tare-result-1",
+          "type": "MQTT.EventPublished",
+          "source": "feeder-egns",
+          "subject": "feeder/feeder-01/cmd/tare/result",
+          "data_base64": "{{encoded}}"
+        }
+        """;
+    }
+
+    [Fact]
     public void Normal_status_maps_DeviceStatus_with_informative_fields()
     {
         var result = TelemetryEventMapper.Map(

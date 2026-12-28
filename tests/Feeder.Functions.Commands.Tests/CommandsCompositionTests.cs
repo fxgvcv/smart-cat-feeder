@@ -42,4 +42,39 @@ public sealed class CommandsCompositionTests
             () => services.AddCommandsServices(configuration));
         Assert.Contains("Mqtt:Host", exception.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Throws_when_sql_connection_string_is_missing()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Mqtt:Host"] = "127.0.0.1"
+            })
+            .Build();
+        var services = new ServiceCollection();
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => services.AddCommandsServices(configuration));
+        Assert.Contains("FeederSql", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Throws_when_mqtt_port_is_not_an_integer()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:FeederSql"] =
+                    "Server=tcp:localhost,1433;Initial Catalog=feeder;Authentication=Active Directory Managed Identity;",
+                ["Mqtt:Host"] = "127.0.0.1",
+                ["Mqtt:Port"] = "nope"
+            })
+            .Build();
+        var services = new ServiceCollection();
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => services.AddCommandsServices(configuration));
+        Assert.Contains("Mqtt:Port", exception.Message, StringComparison.Ordinal);
+    }
 }
