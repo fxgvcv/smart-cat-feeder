@@ -310,6 +310,20 @@ dotnet run --project simulator/Feeder.Simulator -- \
 
 After the simulator exits, call `get_device_status` again. Expect `presence` `offline` and `reason` `last_will`. Firmware from the last status is kept (`0.1.0+sim` for the simulator), so `is_simulator` stays `true`.
 
+## MCP `get_meals`
+
+`get_meals` reads completed meals through Application `GetMeals`. Local days use `Feeder:TimeZone` (default `America/Sao_Paulo`). There is no authentication.
+
+1. Keep the compose stack, Ingestion Function, and MCP server running as for `get_device_status`.
+2. For a fast demo, use the accelerated meal steps above (`Detection__WindowSeconds=5`, simulator `--scenario meal --speed 60`).
+3. Call the tool with no arguments (today, default device):
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://127.0.0.1:5080/mcp --method tools/call --tool-name get_meals
+```
+
+Expect one meal of about 12 g for today on `feeder-01`.
+
 More MCP host notes: [`src/Feeder.Mcp/README.md`](../src/Feeder.Mcp/README.md). More simulator flags: [`simulator/README.md`](../simulator/README.md).
 
 ## What differs from the cloud

@@ -8,7 +8,9 @@ MCP server in C#, packaged with Docker and hosted on Azure Container Apps.
 - **Read only** from SQL via Application queries
 - Tare the scale via HTTP to the Commands Function; poll `GetTareResult` for up to 10 s (not in this slice)
 
-This slice hosts Streamable HTTP (`ModelContextProtocol.AspNetCore`) and the read-only tool `get_device_status`. There is no authentication. In Development the process listens on `http://127.0.0.1:5080` only. `appsettings.Development.json` sets `AllowedHosts` to `localhost;127.0.0.1` so a foreign `Host` header is rejected (DNS rebinding). The production host list is decided with authentication in Slice 6.
+This slice hosts Streamable HTTP (`ModelContextProtocol.AspNetCore`) and the read-only tools `get_device_status` and `get_meals`. There is no authentication. In Development the process listens on `http://127.0.0.1:5080` only. `appsettings.Development.json` sets `AllowedHosts` to `localhost;127.0.0.1` so a foreign `Host` header is rejected (DNS rebinding). The production host list is decided with authentication in Slice 6.
+
+`Feeder:TimeZone` is a single IANA id (default `America/Sao_Paulo`). It is resolved at startup with `TimeZoneInfo.FindSystemTimeZoneById`. An invalid id fails startup with a clear message. Local meal days use that zone; bounds are converted to UTC with `TimeZoneInfo`, never a fixed offset.
 
 ## Run locally
 
@@ -39,7 +41,8 @@ Optional settings:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `Mcp:DefaultDeviceId` | `feeder-01` | Device used when `get_device_status` omits `device_id` |
+| `Mcp:DefaultDeviceId` | `feeder-01` | Device used when a tool omits `device_id` |
+| `Feeder:TimeZone` | `America/Sao_Paulo` | IANA time zone for local meal days |
 | `Presence:OfflineAfterSeconds` | `600` | Same presence rule as Domain; a non-default value logs a startup warning |
 
 ## MCP Inspector
@@ -49,6 +52,7 @@ With the server running:
 ```bash
 npx @modelcontextprotocol/inspector --cli http://127.0.0.1:5080/mcp --method tools/list
 npx @modelcontextprotocol/inspector --cli http://127.0.0.1:5080/mcp --method tools/call --tool-name get_device_status
+npx @modelcontextprotocol/inspector --cli http://127.0.0.1:5080/mcp --method tools/call --tool-name get_meals
 ```
 
 The Inspector UI (`npx @modelcontextprotocol/inspector`) can also connect to Streamable HTTP at `http://127.0.0.1:5080/mcp`.
@@ -74,3 +78,11 @@ Read-only. Calls Application `GetDevicePresence`. Optional `device_id` (`feeder-
 Structured fields: `device_id`, `presence` (`online` / `offline` / `unknown`), `reason` (`last_will` / `silent` / `never_seen` / `null`), `last_seen_at` (UTC ISO 8601), `seconds_since_last_seen`, `firmware`, `is_simulator` (`true` when firmware contains `+sim`), `rssi_dbm`, `uptime_seconds`, `offline_after_seconds` (from `Presence:OfflineAfterSeconds`, default 600).
 
 Offline silence means no status message within that configured window. A Last Will keeps the last known firmware and other informative fields when a prior status exists, so `is_simulator` can stay true after a simulator crash.
+
+## `get_meals`
+
+Read-only. Calls Application `GetMeals`. Optional `device_id` (`feeder-NN`) defaults to `Mcp:DefaultDeviceId`. Optional `date` is `YYYY-MM-DD`, `today`, or `yesterday` (default today in `Feeder:TimeZone`). Optional `to_date` is an inclusive `YYYY-MM-DD` end (default = `date`). Invalid values are a tool error. The inclusive range may span at most 31 days.
+
+A local day is 00:00–24:00 in the configured zone. A meal belongs to the local day in which it started. Days with no meals appear with zero count and zero grams.
+
+Structured fields: `device_id`, `time_zone`, `today_local`, `from_date`, `to_date`, `total_grams`, `meal_count`, `days` (`date`, `meal_count`, `total_grams`), `meals` (`started_at_local`, `ended_at_local`, `started_at_utc`, `consumed_grams`).

@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IFeedingEventRepository, FeedingEventRepository>();
         services.AddScoped<IDetectorStateRepository, DetectorStateRepository>();
         services.AddScoped<IDeviceStatusRepository, DeviceStatusRepository>();
+        services.AddScoped<IMealReadRepository, MealReadRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }

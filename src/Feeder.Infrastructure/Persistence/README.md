@@ -10,6 +10,7 @@ Database access lives here (shared by ingestion and MCP via DI).
 - Initial migration `InitialCreate` under `Migrations/`
 - `IReadingRepository`: `Add` buffers readings. `SaveChangesAsync` queries existing `(DeviceId, Timestamp)` keys, inserts only the missing ones, and deduplicates the buffer. Adding a reading that already exists is a no-op.
 - `IFeedingEventRepository`: `Meal` → `Meals`, `Refill` → `Refills`
+- `IMealReadRepository`: `AsNoTracking` list of meals for one device with `StartedAt` in `[fromUtc, toUtc)`, ordered by `StartedAt`, using the `(DeviceId, StartedAt)` index
 - `IDetectorStateRepository`: `DetectorSnapshot` JSON in `StateJson`, plus `LastReadingAt` and `RowVersion`
 - `IUnitOfWork`: one `SaveChangesAsync` is one SQL transaction
 - `AddFeederInfrastructure` registers the context and scoped ports
