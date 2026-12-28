@@ -249,6 +249,23 @@ public sealed class SimulatorEngineTests
             return Task.CompletedTask;
         }
 
+        public Task SubscribeToTareCommandsAsync(CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public bool TryDequeueTareCommand(out string payloadJson)
+        {
+            payloadJson = string.Empty;
+            return false;
+        }
+
+        public Task PublishTareResultAsync(
+            string requestId,
+            bool ok,
+            long tsMs,
+            string? error,
+            CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
         public Task AbruptCloseAsync(CancellationToken cancellationToken = default)
         {
             AbruptlyClosed = true;

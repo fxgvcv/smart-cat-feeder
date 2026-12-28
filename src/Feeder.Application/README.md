@@ -15,7 +15,7 @@ Orchestrate ingestion, commands, and MCP tool queries without knowing concrete A
 | `Commands/` | RequestTare |
 | `Queries/` | MCP tool queries |
 
-`ProcessTelemetryBatch`, presence, and `GetMeals` are implemented. Other use cases are not.
+`ProcessTelemetryBatch`, presence, `GetMeals`, `RequestTare`, `HandleTareResult`, and `GetTareRequest` are implemented. Other use cases are not.
 
 ## Persistence requirements for Infrastructure
 

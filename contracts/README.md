@@ -28,7 +28,7 @@ Source of truth for messages between the device (ESP32 or simulator) and the clo
 |---|---|---|---|---|
 | `feeder/{device_id}/telemetry` | ESP32 → cloud | 0 | no | when weight changes by 3 g or more since last send; **also** when a reading becomes stable after the last published reading was unstable (stable transition), even if the change is below 3 g; or every 5 min as heartbeat |
 | `feeder/{device_id}/status` | ESP32 → cloud | 0 (Last Will: 1) | yes | on boot, every **5 min**, and on Last Will |
-| `feeder/{device_id}/cmd/tare` | cloud → ESP32 | 1 | no | on demand |
+| `feeder/{device_id}/cmd/tare` | cloud → ESP32 | 1 | no | on demand. The empty-bowl confirmation is the user's approval of this destructive command. |
 | `feeder/{device_id}/cmd/tare/result` | ESP32 → cloud | 0 | no | after each `cmd/tare` |
 
 **Cloud offline rule:** Last Will received, or **two** missed `status` heartbeats (**10 min**, with publish every 5 min).
@@ -43,6 +43,9 @@ Source of truth for messages between the device (ESP32 or simulator) and the clo
 | `weight_g` | number | yes | weight after tare, one decimal place; between −500 and 6000 |
 | `stable` | boolean | yes | `true` when within 2 g of the previous reading |
 | `seq` | integer | yes | counter that restarts at 0 on each boot |
+| `last_tare_ts` | integer | no | last tare; 0 = never. Same meaning as `last_tare_ts` in `status`. |
+
+`last_tare_ts` is optional on telemetry so the meal detector can see a tare on the same Event Hubs partition as the weight readings. Event Hubs partition key is the MQTT topic, and `cmd/tare/result` is a different topic, so the result and the following telemetry can arrive on different partitions. Adding this optional field keeps the contract at version 1.
 
 Schema: [`schemas/telemetry.schema.json`](schemas/telemetry.schema.json) · Example: [`examples/telemetry.json`](examples/telemetry.json)
 
@@ -74,7 +77,11 @@ Schemas/examples: [`schemas/status.schema.json`](schemas/status.schema.json) · 
 | `ts` | result | integer | yes | ms (epoch, UTC) |
 | `error` | result | string | when `ok` = false | `HX711_NOT_READY` or `INVALID_COMMAND` |
 
-If the result does not arrive within **10 s**, the backend reports failure and does not retry on its own.
+The Commands Function only publishes `cmd/tare`. The result returns through ingestion (`cmd/tare/result` on Event Hubs), not as an MQTT subscription on the Commands Function.
+
+The wait for that result is configurable (default **15 s**). If the result does not arrive within the wait, the backend reports failure and does not retry on its own.
+
+The empty-bowl confirmation before tare is the user's approval of a destructive MCP tool.
 
 Schemas/examples: [`schemas/cmd-tare.schema.json`](schemas/cmd-tare.schema.json) · [`schemas/cmd-tare-result.schema.json`](schemas/cmd-tare-result.schema.json) · [`examples/`](examples/) folder
 

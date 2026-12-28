@@ -37,15 +37,57 @@ public sealed class TelemetryEventMapperTests
     }
 
     [Fact]
-    public void Tare_result_subject_is_skipped_and_not_invalid()
+    public void Tare_result_subject_with_non_result_payload_is_invalid()
     {
+        // Behavior change: cmd/tare/result is no longer skipped. A payload that is not a tare result is invalid.
         var result = TelemetryEventMapper.Map(
             CloudEventFixtures.NonTelemetry("feeder/feeder-01/cmd/tare/result"),
             CloudEventFixtures.EnqueuedAt);
 
-        Assert.Equal(TelemetryMapOutcome.Skipped, result.Outcome);
+        Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
         Assert.Null(result.Reading);
         Assert.Null(result.Status);
+        Assert.Null(result.TareResult);
+    }
+
+    [Fact]
+    public void Valid_tare_result_maps_contract_fields()
+    {
+        var payload = """{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","ok":true,"ts":1765890005000}""";
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.TelemetryWithData(payload, "feeder/feeder-01/cmd/tare/result"),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.TareResult, result.Outcome);
+        Assert.NotNull(result.TareResult);
+        Assert.Equal("feeder-01", result.TareResult.DeviceId);
+        Assert.Equal("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", result.TareResult.RequestId);
+        Assert.True(result.TareResult.Ok);
+        Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1_765_890_005_000), result.TareResult.Timestamp);
+        Assert.Null(result.TareResult.Error);
+    }
+
+    [Fact]
+    public void Telemetry_without_last_tare_ts_leaves_LastTareAt_null()
+    {
+        var result = TelemetryEventMapper.Map(CloudEventFixtures.TelemetryWithData(), CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Reading, result.Outcome);
+        Assert.Null(result.Reading!.Reading.LastTareAt);
+    }
+
+    [Fact]
+    public void Telemetry_with_last_tare_ts_maps_LastTareAt()
+    {
+        var payload = """{"ts":1765890000123,"weight_g":0.2,"stable":true,"seq":1025,"last_tare_ts":1765890004000}""";
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.TelemetryWithData(payload),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Reading, result.Outcome);
+        Assert.Equal(
+            DateTimeOffset.FromUnixTimeMilliseconds(1_765_890_004_000),
+            result.Reading!.Reading.LastTareAt);
     }
 
     [Fact]

@@ -34,6 +34,8 @@ dotnet run --project simulator/Feeder.Simulator -- \
 
 Use only one of `--crash-after-seconds` or `--freeze-after-seconds`. Both apply to any scenario. When set, the session stays open past the scenario timeline until the mode fires (freeze then holds until Ctrl+C).
 
+The simulator subscribes to `feeder/{id}/cmd/tare`. On a command it tares (current weight becomes ~0 g), sets `last_tare_ts`, includes that timestamp on later telemetry and status, and publishes `cmd/tare/result` with `ok` true, `ts`, and the same `request_id`.
+
 Each publish is printed. At the end the simulator prints what the cloud should have recorded.
 
 See [`docs/local-development.md`](../docs/local-development.md) for end-to-end meal, accelerated, faulty-clock, and device presence walks.

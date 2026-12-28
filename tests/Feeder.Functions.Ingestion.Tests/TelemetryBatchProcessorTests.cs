@@ -95,6 +95,8 @@ public sealed class TelemetryBatchProcessorTests
                 .Returns((DetectorState?)null);
             DeviceStatuses.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns((DeviceStatus?)null);
+            TareRequests.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns((TareRequest?)null);
             Readings
                 .When(repository => repository.Add(
                     Arg.Any<WeightReading>(),
@@ -111,6 +113,7 @@ public sealed class TelemetryBatchProcessorTests
             Processor = new TelemetryBatchProcessor(
                 new ProcessTelemetryBatch(DetectorStates, Readings, FeedingEvents, UnitOfWork),
                 new RecordDeviceStatus(DeviceStatuses, UnitOfWork),
+                new HandleTareResult(TareRequests, UnitOfWork),
                 new EnabledLogger<TelemetryBatchProcessor>());
         }
 
@@ -121,6 +124,8 @@ public sealed class TelemetryBatchProcessorTests
         public IFeedingEventRepository FeedingEvents { get; } = Substitute.For<IFeedingEventRepository>();
 
         public IDeviceStatusRepository DeviceStatuses { get; } = Substitute.For<IDeviceStatusRepository>();
+
+        public ITareRequestRepository TareRequests { get; } = Substitute.For<ITareRequestRepository>();
 
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
 

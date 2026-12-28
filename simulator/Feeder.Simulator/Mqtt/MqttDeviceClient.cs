@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using Feeder.Simulator.Device;
 using MQTTnet;
@@ -14,8 +15,12 @@ public sealed class MqttDeviceClient : IMqttDeviceClient
     private readonly MqttClientOptions _options;
     private readonly string _telemetryTopic;
     private readonly string _statusTopic;
+    private readonly string _tareCommandTopic;
+    private readonly string _tareResultTopic;
+    private readonly ConcurrentQueue<string> _tareCommands = new();
     private readonly bool _ownsClient;
     private bool _abruptlyClosed;
+    private bool _tareHandlerAttached;
 
     public MqttDeviceClient(string deviceId, string host, int port)
         : this(new MqttClientFactory().CreateMqttClient(), deviceId, host, port, ownsClient: true)
@@ -32,6 +37,8 @@ public sealed class MqttDeviceClient : IMqttDeviceClient
         _ownsClient = ownsClient;
         _telemetryTopic = $"feeder/{deviceId}/telemetry";
         _statusTopic = $"feeder/{deviceId}/status";
+        _tareCommandTopic = $"feeder/{deviceId}/cmd/tare";
+        _tareResultTopic = $"feeder/{deviceId}/cmd/tare/result";
         _options = BuildOptions(deviceId, host, port, _statusTopic);
     }
 
@@ -97,6 +104,55 @@ public sealed class MqttDeviceClient : IMqttDeviceClient
         return _client.PublishAsync(message, cancellationToken);
     }
 
+    public async Task SubscribeToTareCommandsAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_abruptlyClosed, this);
+        if (!_tareHandlerAttached)
+        {
+            _client.ApplicationMessageReceivedAsync += OnMessageAsync;
+            _tareHandlerAttached = true;
+        }
+
+        var subscribe = new MqttClientSubscribeOptionsBuilder()
+            .WithTopicFilter(_tareCommandTopic, MqttQualityOfServiceLevel.AtLeastOnce)
+            .Build();
+        var result = await _client.SubscribeAsync(subscribe, cancellationToken).ConfigureAwait(false);
+        foreach (var item in result.Items)
+        {
+            if (item.ResultCode > MqttClientSubscribeResultCode.GrantedQoS2)
+            {
+                throw new InvalidOperationException($"MQTT subscribe to {_tareCommandTopic} failed: {item.ResultCode}.");
+            }
+        }
+    }
+
+    public bool TryDequeueTareCommand(out string payloadJson) =>
+        _tareCommands.TryDequeue(out payloadJson!);
+
+    public Task PublishTareResultAsync(
+        string requestId,
+        bool ok,
+        long tsMs,
+        string? error,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(requestId);
+        ObjectDisposedException.ThrowIf(_abruptlyClosed, this);
+
+        var okText = ok ? "true" : "false";
+        var payload = ok
+            ? $$"""{"request_id":"{{requestId}}","ok":{{okText}},"ts":{{tsMs}}}"""
+            : $$"""{"request_id":"{{requestId}}","ok":{{okText}},"ts":{{tsMs}},"error":"{{error}}"}""";
+
+        var message = new MqttApplicationMessageBuilder()
+            .WithTopic(_tareResultTopic)
+            .WithPayload(payload)
+            .WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtMostOnce)
+            .WithRetainFlag(false)
+            .Build();
+        return _client.PublishAsync(message, cancellationToken);
+    }
+
     public Task AbruptCloseAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -127,5 +183,17 @@ public sealed class MqttDeviceClient : IMqttDeviceClient
         {
             _client.Dispose();
         }
+    }
+
+    private Task OnMessageAsync(MqttApplicationMessageReceivedEventArgs args)
+    {
+        if (!string.Equals(args.ApplicationMessage.Topic, _tareCommandTopic, StringComparison.Ordinal))
+        {
+            return Task.CompletedTask;
+        }
+
+        var payloadJson = args.ApplicationMessage.ConvertPayloadToString() ?? string.Empty;
+        _tareCommands.Enqueue(payloadJson);
+        return Task.CompletedTask;
     }
 }

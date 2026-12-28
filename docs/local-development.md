@@ -324,6 +324,28 @@ npx @modelcontextprotocol/inspector --cli http://127.0.0.1:5080/mcp --method too
 
 Expect one meal of about 12 g for today on `feeder-01`.
 
+## Remote tare (local)
+
+The Commands Function only publishes `cmd/tare`. The simulator applies the tare and publishes `cmd/tare/result`. Ingestion stores the result and the following telemetry (`last_tare_ts`, weight near 0 g). There is no authentication.
+
+1. Keep the compose stack and Ingestion Function running (steps 2–4). Apply the EF migration that creates `TareRequests`.
+2. Copy `src/Feeder.Functions.Commands/local.settings.example.json` to `local.settings.json` and put the SQL password in `ConnectionStrings:FeederSql`.
+3. Start the Commands Function on a second port:
+
+```bash
+cd src/Feeder.Functions.Commands
+func start --port 7072
+```
+
+4. Run the idle simulator (`--scenario idle --device feeder-01 --host 127.0.0.1 --port 1883`) and wait until telemetry is near 300 g.
+5. Request a tare:
+
+```bash
+curl -sS -D - -X POST http://127.0.0.1:7072/api/devices/feeder-01/tare
+```
+
+Expect **202 Accepted** and a JSON body with `request_id`. Then query `TareRequests` (status `Succeeded`), the next `Readings` row (near 0 g), and confirm `Meals` has no new row from the jump.
+
 More MCP host notes: [`src/Feeder.Mcp/README.md`](../src/Feeder.Mcp/README.md). More simulator flags: [`simulator/README.md`](../simulator/README.md).
 
 ## What differs from the cloud
@@ -331,7 +353,7 @@ More MCP host notes: [`src/Feeder.Mcp/README.md`](../src/Feeder.Mcp/README.md). 
 | Local | Cloud |
 |---|---|
 | MQTTnet broker on port 1883, no TLS, no authentication | Event Grid MQTT on port 8883 with TLS and X.509 |
-| Topic space: client may publish any `feeder/{client id}/...` topic | Device topic spaces allow only telemetry, status, and `cmd/tare/result` for that client |
+| Topic space: devices publish only to their own telemetry, status, and `cmd/tare/result`; `feeder-commands` publishes only to `feeder/+/cmd/tare` | Device topic spaces allow only telemetry, status, and `cmd/tare/result` for that client; the commands client publishes only `cmd/tare` |
 | CloudEvent `source` is `local-event-grid` | CloudEvent `source` is the Event Grid namespace |
 | JSON object payloads go in CloudEvent `data` | MQTT v3 payloads are typically forwarded in `data_base64` |
 | Event hub `feeder-telemetry` has 4 partitions | Bicep default partition count is 2 |

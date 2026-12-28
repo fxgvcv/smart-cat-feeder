@@ -17,6 +17,7 @@ public sealed class DeviceEmulator
     private DateTimeOffset? _lastTelemetryAt;
     private DateTimeOffset? _lastStatusAt;
     private int _nextSeq;
+    private long _lastTareTs;
 
     public DeviceEmulator(DateTimeOffset bootAt, TimeSpan heartbeat)
     {
@@ -30,6 +31,19 @@ public sealed class DeviceEmulator
     }
 
     public int NextSequence => _nextSeq;
+
+    public long LastTareTs => _lastTareTs;
+
+    /// <summary>
+    /// Records a tare. Following telemetry and status include <c>last_tare_ts</c>.
+    /// The next sample publishes because the last published weight is cleared.
+    /// </summary>
+    public void ApplyTare(DateTimeOffset timestamp)
+    {
+        _lastTareTs = timestamp.ToUnixTimeMilliseconds();
+        _lastPublishedWeight = null;
+        _previousSampleWeight = null;
+    }
 
     public SampleDecision ProcessSample(DateTimeOffset timestamp, decimal measuredWeightGrams)
     {
@@ -54,7 +68,8 @@ public sealed class DeviceEmulator
                 timestamp.ToUnixTimeMilliseconds(),
                 rounded,
                 stable,
-                seq);
+                seq,
+                _lastTareTs == 0 ? null : _lastTareTs);
             _lastPublishedWeight = rounded;
             _lastPublishedWasUnstable = !stable;
             _lastTelemetryAt = timestamp;
@@ -83,7 +98,7 @@ public sealed class DeviceEmulator
     private StatusPayload BuildStatus(DateTimeOffset timestamp)
     {
         var uptime = (int)Math.Max(0, (timestamp - _bootAt).TotalSeconds);
-        return StatusPayload.OnlineStatus(timestamp.ToUnixTimeMilliseconds(), uptime);
+        return StatusPayload.OnlineStatus(timestamp.ToUnixTimeMilliseconds(), uptime, _lastTareTs);
     }
 }
 

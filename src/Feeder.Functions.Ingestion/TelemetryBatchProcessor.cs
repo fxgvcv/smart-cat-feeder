@@ -15,19 +15,23 @@ public sealed class TelemetryBatchProcessor
 {
     private readonly ProcessTelemetryBatch _processTelemetryBatch;
     private readonly RecordDeviceStatus _recordDeviceStatus;
+    private readonly HandleTareResult _handleTareResult;
     private readonly ILogger<TelemetryBatchProcessor> _logger;
 
     public TelemetryBatchProcessor(
         ProcessTelemetryBatch processTelemetryBatch,
         RecordDeviceStatus recordDeviceStatus,
+        HandleTareResult handleTareResult,
         ILogger<TelemetryBatchProcessor> logger)
     {
         ArgumentNullException.ThrowIfNull(processTelemetryBatch);
         ArgumentNullException.ThrowIfNull(recordDeviceStatus);
+        ArgumentNullException.ThrowIfNull(handleTareResult);
         ArgumentNullException.ThrowIfNull(logger);
 
         _processTelemetryBatch = processTelemetryBatch;
         _recordDeviceStatus = recordDeviceStatus;
+        _handleTareResult = handleTareResult;
         _logger = logger;
     }
 
@@ -37,6 +41,7 @@ public sealed class TelemetryBatchProcessor
 
         var readings = new List<IncomingReading>(events.Length);
         var statuses = new List<DeviceStatus>();
+        var tareResults = new List<IncomingTareResult>();
         var invalidCount = 0;
 
         foreach (var eventData in events)
@@ -49,6 +54,9 @@ public sealed class TelemetryBatchProcessor
                     break;
                 case TelemetryMapOutcome.Status:
                     statuses.Add(mapped.Status!);
+                    break;
+                case TelemetryMapOutcome.TareResult:
+                    tareResults.Add(mapped.TareResult!);
                     break;
                 case TelemetryMapOutcome.Skipped:
                     if (_logger.IsEnabled(LogLevel.Debug))
@@ -86,6 +94,29 @@ public sealed class TelemetryBatchProcessor
             await _recordDeviceStatus
                 .ExecuteAsync(status.DeviceId, status, status.LastSeenAt, cancellationToken)
                 .ConfigureAwait(false);
+        }
+
+        foreach (var tareResult in tareResults)
+        {
+            var outcome = await _handleTareResult
+                .ExecuteAsync(
+                    tareResult.DeviceId,
+                    tareResult.RequestId,
+                    tareResult.Ok,
+                    tareResult.Timestamp,
+                    tareResult.Error,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            if (outcome is HandleTareResultOutcome.UnknownRequest or HandleTareResultOutcome.DeviceMismatch
+                && _logger.IsEnabled(LogLevel.Warning))
+            {
+                _logger.LogWarning(
+                    "Ignored tare result for request {RequestId} on device {DeviceId}: {Outcome}.",
+                    tareResult.RequestId,
+                    tareResult.DeviceId,
+                    outcome);
+            }
         }
     }
 }

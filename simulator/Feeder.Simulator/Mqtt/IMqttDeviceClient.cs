@@ -16,6 +16,20 @@ public interface IMqttDeviceClient : IAsyncDisposable
     Task PublishStatusAsync(StatusPayload payload, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Subscribes to <c>feeder/{id}/cmd/tare</c>. Incoming payloads are queued for <see cref="TryDequeueTareCommand"/>.
+    /// </summary>
+    Task SubscribeToTareCommandsAsync(CancellationToken cancellationToken = default);
+
+    bool TryDequeueTareCommand(out string payloadJson);
+
+    Task PublishTareResultAsync(
+        string requestId,
+        bool ok,
+        long tsMs,
+        string? error,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Closes the TCP session without sending MQTT DISCONNECT so the broker publishes Last Will.
     /// </summary>
     Task AbruptCloseAsync(CancellationToken cancellationToken = default);

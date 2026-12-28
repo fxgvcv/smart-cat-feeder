@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Feeder.Simulator.Device;
 using Feeder.Simulator.Mqtt;
 using Feeder.Simulator.Scenarios;
@@ -21,6 +22,7 @@ public sealed class SimulatorEngine
     private readonly TimeSpan? _crashAfter;
     private readonly TimeSpan? _freezeAfter;
     private readonly TextWriter _output;
+    private decimal? _lastMeasuredGrams;
 
     public SimulatorEngine(
         ScenarioDefinition scenario,
@@ -77,6 +79,7 @@ public sealed class SimulatorEngine
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
         await _mqtt.ConnectAsync(cancellationToken).ConfigureAwait(false);
+        await _mqtt.SubscribeToTareCommandsAsync(cancellationToken).ConfigureAwait(false);
         var connectedAt = _timeProvider.GetUtcNow();
 
         var bootTs = Now();
@@ -94,6 +97,7 @@ public sealed class SimulatorEngine
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            await HandlePendingTareCommandsAsync(cancellationToken).ConfigureAwait(false);
 
             var elapsed = _timeProvider.GetUtcNow() - connectedAt;
             if (_crashAfter is { } crashAfter && elapsed >= crashAfter)
@@ -149,6 +153,7 @@ public sealed class SimulatorEngine
                 : _scenario.DurationSeconds - 1;
             var segment = _scenario.SegmentAt(sampleSecond);
             var measured = _sensor.Measure(segment, sampleSecond);
+            _lastMeasuredGrams = measured.Grams;
             var decision = _emulator.ProcessSample(Now(), measured.Grams);
 
             if (!frozen)
@@ -177,6 +182,65 @@ public sealed class SimulatorEngine
         _output.WriteLine();
         _output.WriteLine($"Scenario '{_scenario.Name}' finished.");
         _output.WriteLine(_scenario.ExpectedCloudOutcome);
+    }
+
+    private async Task HandlePendingTareCommandsAsync(CancellationToken cancellationToken)
+    {
+        while (_mqtt.TryDequeueTareCommand(out var payloadJson))
+        {
+            var now = Now();
+            if (!TryReadRequestId(payloadJson, out var requestId))
+            {
+                await _mqtt.PublishTareResultAsync(
+                    "invalid",
+                    ok: false,
+                    now.ToUnixTimeMilliseconds(),
+                    "INVALID_COMMAND",
+                    cancellationToken).ConfigureAwait(false);
+                _output.WriteLine("tare      invalid command");
+                continue;
+            }
+
+            var current = _lastMeasuredGrams ?? 0m;
+            _sensor.Tare(current);
+            _emulator.ApplyTare(now);
+            _lastMeasuredGrams = 0m;
+            await _mqtt.PublishTareResultAsync(
+                requestId,
+                ok: true,
+                now.ToUnixTimeMilliseconds(),
+                error: null,
+                cancellationToken).ConfigureAwait(false);
+            _output.WriteLine($"tare      ok request_id={requestId}");
+        }
+    }
+
+    private static bool TryReadRequestId(string payloadJson, out string requestId)
+    {
+        requestId = string.Empty;
+        try
+        {
+            using var document = JsonDocument.Parse(payloadJson);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("request_id", out var element)
+                || element.ValueKind != JsonValueKind.String)
+            {
+                return false;
+            }
+
+            var value = element.GetString();
+            if (string.IsNullOrWhiteSpace(value) || value.Length > 36)
+            {
+                return false;
+            }
+
+            requestId = value;
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private DateTimeOffset Now() => _timeProvider.GetUtcNow() + _clockOffset;
