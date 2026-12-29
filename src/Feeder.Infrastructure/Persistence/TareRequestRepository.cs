@@ -22,7 +22,10 @@ public sealed class TareRequestRepository : ITareRequestRepository
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(requestId);
 
+        // MCP polls this on one scoped DbContext while ingestion updates the row.
+        // Tracking would keep returning the first Pending snapshot.
         var row = await _db.TareRequests
+            .AsNoTracking()
             .SingleOrDefaultAsync(request => request.RequestId == requestId, cancellationToken)
             .ConfigureAwait(false);
         return row is null ? null : ToDomain(row);

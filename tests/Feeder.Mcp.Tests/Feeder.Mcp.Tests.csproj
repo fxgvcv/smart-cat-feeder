@@ -19,5 +19,6 @@
     <ProjectReference Include="..\..\src\Feeder.Mcp\Feeder.Mcp.csproj" />
     <ProjectReference Include="..\..\src\Feeder.Application\Feeder.Application.csproj" />
     <ProjectReference Include="..\..\src\Feeder.Domain\Feeder.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Feeder.Infrastructure\Feeder.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

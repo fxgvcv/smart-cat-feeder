@@ -10,6 +10,7 @@ Ports (interfaces) for Infrastructure to implement:
 - `IUnitOfWork` — commit one device's writes together
 - `ITareRequestRepository` — load, add, and update tare requests
 - `ITareCommandPublisher` — publish `cmd/tare` for a device and request id
+- `ICommandsTareClient` — POST the Commands Function tare endpoint and return `request_id`
 - Planned: `IDeviceRepository`, `IClock`
 
 Concurrency (`RowVersion`) is an Infrastructure detail and is not modeled here.

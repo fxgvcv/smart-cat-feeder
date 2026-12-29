@@ -13,7 +13,8 @@ builder.Services
     .AddMcpServer()
     .WithHttpTransport()
     .WithTools<DeviceStatusTools>()
-    .WithTools<MealTools>();
+    .WithTools<MealTools>()
+    .WithTools<TareScaleTools>();
 
 var app = builder.Build();
 app.MapMcp("/mcp");
