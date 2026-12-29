@@ -111,6 +111,135 @@ public sealed class MqttDeviceClientTests
         Assert.NotNull(device);
     }
 
+    [Fact]
+    public async Task Subscribe_queues_tare_commands_and_publishes_results()
+    {
+        await using var broker = await TestBroker.StartAsync();
+        await using var device = new MqttDeviceClient("feeder-01", "127.0.0.1", broker.Port);
+        await device.ConnectAsync(TestContext.Current.CancellationToken);
+        await device.SubscribeToTareCommandsAsync(TestContext.Current.CancellationToken);
+        await device.SubscribeToTareCommandsAsync(TestContext.Current.CancellationToken);
+
+        await PublishAsync(
+            broker.Port,
+            "feeder/feeder-01/status",
+            """{"online":true}""",
+            TestContext.Current.CancellationToken);
+        await PublishAsync(
+            broker.Port,
+            "feeder/feeder-01/cmd/tare",
+            """{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}""",
+            TestContext.Current.CancellationToken);
+
+        var payload = await WaitForTareCommandAsync(device);
+        Assert.Contains("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", payload, StringComparison.Ordinal);
+        Assert.False(device.TryDequeueTareCommand(out _));
+
+        await device.PublishTareResultAsync(
+            "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            ok: true,
+            tsMs: 1_765_890_000_000,
+            error: null,
+            TestContext.Current.CancellationToken);
+        await device.PublishTareResultAsync(
+            "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            ok: false,
+            tsMs: 1_765_890_000_001,
+            error: "HX711_NOT_READY",
+            TestContext.Current.CancellationToken);
+
+        var messages = await broker.WaitForAsync(4);
+        Assert.Contains(
+            messages,
+            item => item.Topic == "feeder/feeder-01/cmd/tare/result"
+                && item.Payload.Contains("\"ok\":true", StringComparison.Ordinal)
+                && !item.Retain);
+        Assert.Contains(
+            messages,
+            item => item.Topic == "feeder/feeder-01/cmd/tare/result"
+                && item.Payload.Contains("HX711_NOT_READY", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Subscribe_throws_when_the_broker_denies_the_topic()
+    {
+        var client = Substitute.For<IMqttClient>();
+        var topic = new MQTTnet.Packets.MqttTopicFilter { Topic = "feeder/feeder-01/cmd/tare" };
+        var denied = new MqttClientSubscribeResult(
+            1,
+            [new MqttClientSubscribeResultItem(topic, MqttClientSubscribeResultCode.NotAuthorized)],
+            reasonString: "denied",
+            userProperties: []);
+        client.SubscribeAsync(Arg.Any<MqttClientSubscribeOptions>(), Arg.Any<CancellationToken>())
+            .Returns(denied);
+        await using var device = new MqttDeviceClient(client, "feeder-01", "127.0.0.1", 1883, ownsClient: false);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => device.SubscribeToTareCommandsAsync(TestContext.Current.CancellationToken));
+        Assert.Contains("MQTT subscribe", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Incoming_non_tare_topic_is_ignored_and_abrupt_close_blocks_tare_publish()
+    {
+        var client = Substitute.For<IMqttClient>();
+        Func<MqttApplicationMessageReceivedEventArgs, Task>? handler = null;
+        client.ApplicationMessageReceivedAsync += Arg.Do<Func<MqttApplicationMessageReceivedEventArgs, Task>>(
+            added => handler += added);
+        client.SubscribeAsync(Arg.Any<MqttClientSubscribeOptions>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new MqttClientSubscribeResult(
+                    1,
+                    [
+                        new MqttClientSubscribeResultItem(
+                            new MQTTnet.Packets.MqttTopicFilter { Topic = "feeder/feeder-01/cmd/tare" },
+                            MqttClientSubscribeResultCode.GrantedQoS1)
+                    ],
+                    reasonString: null,
+                    userProperties: []));
+        var device = new MqttDeviceClient(client, "feeder-01", "127.0.0.1", 1883, ownsClient: false);
+
+        await device.SubscribeToTareCommandsAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(handler);
+
+        var other = new MqttApplicationMessageBuilder()
+            .WithTopic("feeder/feeder-01/telemetry")
+            .WithPayload("{}")
+            .Build();
+        await handler!(
+            new MqttApplicationMessageReceivedEventArgs(
+                "feeder-01",
+                other,
+                new MQTTnet.Packets.MqttPublishPacket(),
+                (_, _) => Task.CompletedTask));
+        Assert.False(device.TryDequeueTareCommand(out _));
+
+        var command = new MqttApplicationMessageBuilder()
+            .WithTopic("feeder/feeder-01/cmd/tare")
+            .WithPayload("""{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}""")
+            .Build();
+        await handler(
+            new MqttApplicationMessageReceivedEventArgs(
+                "feeder-01",
+                command,
+                new MQTTnet.Packets.MqttPublishPacket(),
+                (_, _) => Task.CompletedTask));
+        Assert.True(device.TryDequeueTareCommand(out var queued));
+        Assert.Contains("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", queued, StringComparison.Ordinal);
+
+        await device.AbruptCloseAsync(TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<ObjectDisposedException>(
+            () => device.SubscribeToTareCommandsAsync(TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ObjectDisposedException>(
+            () => device.PublishTareResultAsync(
+                "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                ok: true,
+                tsMs: 1,
+                error: null,
+                TestContext.Current.CancellationToken));
+        await device.DisposeAsync();
+    }
+
     private static int GetFreePort()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -118,6 +247,43 @@ public sealed class MqttDeviceClientTests
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
         return port;
+    }
+
+    private static async Task PublishAsync(
+        int port,
+        string topic,
+        string payload,
+        CancellationToken cancellationToken)
+    {
+        var factory = new MqttClientFactory();
+        using var publisher = factory.CreateMqttClient();
+        var options = new MqttClientOptionsBuilder()
+            .WithTcpServer("127.0.0.1", port)
+            .WithClientId($"publisher-{Guid.NewGuid():N}")
+            .Build();
+        await publisher.ConnectAsync(options, cancellationToken);
+        var message = new MqttApplicationMessageBuilder()
+            .WithTopic(topic)
+            .WithPayload(payload)
+            .Build();
+        await publisher.PublishAsync(message, cancellationToken);
+        await publisher.DisconnectAsync(cancellationToken: cancellationToken);
+    }
+
+    private static async Task<string> WaitForTareCommandAsync(MqttDeviceClient device)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        while (!cts.IsCancellationRequested)
+        {
+            if (device.TryDequeueTareCommand(out var payload))
+            {
+                return payload;
+            }
+
+            await Task.Delay(25, cts.Token);
+        }
+
+        throw new TimeoutException("Timed out waiting for a tare command.");
     }
 
     private sealed class TestBroker : IAsyncDisposable

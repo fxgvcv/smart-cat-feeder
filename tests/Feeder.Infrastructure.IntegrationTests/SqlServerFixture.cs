@@ -54,6 +54,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
             DELETE FROM [Refills];
             DELETE FROM [DetectorStates];
             DELETE FROM [DeviceStatuses];
+            DELETE FROM [TareRequests];
             """,
             cancellationToken).ConfigureAwait(false);
     }

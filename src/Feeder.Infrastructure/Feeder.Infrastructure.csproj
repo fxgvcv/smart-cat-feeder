@@ -5,9 +5,13 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="MQTTnet" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Feeder.Application\Feeder.Application.csproj" />
     <ProjectReference Include="..\Feeder.Domain\Feeder.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Feeder.Infrastructure.Tests" />
   </ItemGroup>
 </Project>

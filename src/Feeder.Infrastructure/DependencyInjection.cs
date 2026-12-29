@@ -1,4 +1,5 @@
 using Feeder.Application.Abstractions;
+using Feeder.Infrastructure.Messaging;
 using Feeder.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,7 +28,23 @@ public static class DependencyInjection
         services.AddScoped<IDetectorStateRepository, DetectorStateRepository>();
         services.AddScoped<IDeviceStatusRepository, DeviceStatusRepository>();
         services.AddScoped<IMealReadRepository, MealReadRepository>();
+        services.AddScoped<ITareRequestRepository, TareRequestRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the MQTT tare publisher used by the Commands Function.
+    /// </summary>
+    public static IServiceCollection AddFeederMqttTarePublisher(
+        this IServiceCollection services,
+        MqttBrokerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(options);
+
+        services.AddSingleton(options);
+        services.AddSingleton<ITareCommandPublisher, MqttTareCommandPublisher>();
         return services;
     }
 }

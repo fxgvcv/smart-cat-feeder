@@ -15,4 +15,5 @@ public sealed record DetectorSnapshot(
     decimal MealStartGrams,
     decimal MealLowestGrams,
     DateTimeOffset LastDropAt,
-    DateTimeOffset? LastProcessedAt);
+    DateTimeOffset? LastProcessedAt,
+    DateTimeOffset? LastTareAt = null);

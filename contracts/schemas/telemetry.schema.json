@@ -25,6 +25,11 @@
       "type": "integer",
       "minimum": 0,
       "description": "Counter that restarts at 0 on each boot"
+    },
+    "last_tare_ts": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Last tare epoch ms UTC; 0 = never. Same meaning as status.last_tare_ts. Optional: result and telemetry use different Event Hubs partitions."
     }
   }
 }

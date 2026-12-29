@@ -50,6 +50,7 @@ public static class IngestionComposition
         // Application has no DI helper; the entry registers use cases and queries.
         services.AddScoped<ProcessTelemetryBatch>();
         services.AddScoped<RecordDeviceStatus>();
+        services.AddScoped<HandleTareResult>();
         services.AddScoped<GetDevicePresence>();
         services.AddScoped<TelemetryBatchProcessor>();
         services.AddFeederInfrastructure(connectionString);

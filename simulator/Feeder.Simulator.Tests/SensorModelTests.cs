@@ -40,4 +40,16 @@ public sealed class SensorModelTests
         Assert.Equal(150.5m, measured.Grams);
         Assert.False(measured.FromUnstablePeriod);
     }
+
+    [Fact]
+    public void Tare_makes_the_current_load_read_as_zero()
+    {
+        var sensor = new SensorModel(noise: false);
+        var segment = new WeightSegment(0, 1, 300.0m);
+        Assert.Equal(300.0m, sensor.Measure(segment, 0).Grams);
+
+        sensor.Tare(300.0m);
+
+        Assert.Equal(0.0m, sensor.Measure(segment, 0).Grams);
+    }
 }

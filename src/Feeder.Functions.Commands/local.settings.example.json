@@ -2,6 +2,13 @@
     "IsEncrypted": false,
     "Values": {
         "AzureWebJobsStorage": "UseDevelopmentStorage=true",
-        "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated"
+        "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+        "Mqtt__Host": "127.0.0.1",
+        "Mqtt__Port": "1883",
+        "Mqtt__ClientId": "feeder-commands",
+        "Mqtt__UseTls": "false"
+    },
+    "ConnectionStrings": {
+        "FeederSql": "Server=127.0.0.1,1433;Database=Feeder;User Id=sa;Password=<password>;TrustServerCertificate=True;Encrypt=True"
     }
 }

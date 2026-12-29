@@ -101,6 +101,35 @@ public sealed class DeviceEmulatorTests
     }
 
     [Fact]
+    public void After_tare_telemetry_and_status_include_last_tare_ts()
+    {
+        var emulator = new DeviceEmulator(Boot, TimeSpan.FromMinutes(5));
+        emulator.ProcessSample(Boot, 300.0m);
+        var tareAt = Boot.AddSeconds(4);
+        emulator.ApplyTare(tareAt);
+
+        var decision = emulator.ProcessSample(tareAt.AddSeconds(1), 0.2m);
+        Assert.NotNull(decision.Telemetry);
+        Assert.Equal(tareAt.ToUnixTimeMilliseconds(), decision.Telemetry!.LastTareTs);
+        Assert.Contains("\"last_tare_ts\":", decision.Telemetry.ToContractJson(), StringComparison.Ordinal);
+
+        var status = emulator.CreateConnectStatus(tareAt.AddSeconds(2));
+        Assert.Equal(tareAt.ToUnixTimeMilliseconds(), status.LastTareTs);
+    }
+
+    [Fact]
+    public void LastTareTs_is_zero_until_ApplyTare()
+    {
+        var emulator = new DeviceEmulator(Boot, TimeSpan.FromMinutes(5));
+        Assert.Equal(0, emulator.LastTareTs);
+
+        var tareAt = Boot.AddSeconds(4);
+        emulator.ApplyTare(tareAt);
+
+        Assert.Equal(tareAt.ToUnixTimeMilliseconds(), emulator.LastTareTs);
+    }
+
+    [Fact]
     public void Last_will_payload_is_online_false_only()
     {
         Assert.Equal("""{"online":false}""", StatusPayload.LastWill.ToContractJson());

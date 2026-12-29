@@ -98,6 +98,23 @@ public sealed class SimulatorAppTests
         public Task PublishStatusAsync(StatusPayload payload, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
+        public Task SubscribeToTareCommandsAsync(CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public bool TryDequeueTareCommand(out string payloadJson)
+        {
+            payloadJson = string.Empty;
+            return false;
+        }
+
+        public Task PublishTareResultAsync(
+            string requestId,
+            bool ok,
+            long tsMs,
+            string? error,
+            CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
         public Task AbruptCloseAsync(CancellationToken cancellationToken = default)
         {
             Connected = false;
@@ -118,6 +135,23 @@ public sealed class SimulatorAppTests
             Task.CompletedTask;
 
         public Task PublishStatusAsync(StatusPayload payload, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task SubscribeToTareCommandsAsync(CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public bool TryDequeueTareCommand(out string payloadJson)
+        {
+            payloadJson = string.Empty;
+            return false;
+        }
+
+        public Task PublishTareResultAsync(
+            string requestId,
+            bool ok,
+            long tsMs,
+            string? error,
+            CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
         public Task AbruptCloseAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;

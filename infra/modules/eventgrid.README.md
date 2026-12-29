@@ -23,6 +23,8 @@ Contract topics are `feeder/{device_id}/…`. Device clients must be registered 
 | `devices` | Subscriber | `feeder/${client.authenticationName}/cmd/#` |
 | `commands` | Publisher | `feeder/+/cmd/tare` |
 
+The commands client does not subscribe to `cmd/tare/result`. The result is routed to Event Hubs and handled by ingestion.
+
 A device cannot publish `cmd/tare` for another feeder: device publish templates are bound to that client's authentication name, and only the `commands` group can publish `feeder/+/cmd/tare`.
 
 Client groups are empty until MQTT clients exist. Registering those clients is a **pending step** (see below).

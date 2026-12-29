@@ -7,7 +7,7 @@ using Feeder.Domain.Entities;
 namespace Feeder.Functions.Ingestion;
 
 /// <summary>
-/// Maps Event Grid MQTT CloudEvents to telemetry readings or device status.
+/// Maps Event Grid MQTT CloudEvents to telemetry readings, device status, or tare results.
 /// Unknown JSON fields are ignored. Invalid events never throw.
 /// </summary>
 public static partial class TelemetryEventMapper
@@ -85,7 +85,8 @@ public static partial class TelemetryEventMapper
         {
             SubjectKind.Telemetry => MapTelemetryPayload(payloadJson, deviceId, enqueuedAt),
             SubjectKind.Status => MapStatusPayload(payloadJson, deviceId, enqueuedAt),
-            _ => TelemetryMapResult.Skip("Subject is not a telemetry or status topic.")
+            SubjectKind.TareResult => MapTareResultPayload(payloadJson, deviceId),
+            _ => TelemetryMapResult.Skip("Subject is not a telemetry, status, or tare result topic.")
         };
     }
 
@@ -146,12 +147,34 @@ public static partial class TelemetryEventMapper
                 return TelemetryMapResult.Invalid("Field seq is missing or not an integer >= 0.");
             }
 
+            DateTimeOffset? lastTareAt = null;
+            if (payload.TryGetProperty("last_tare_ts", out _))
+            {
+                if (!TryReadInt64(payload, "last_tare_ts", out var lastTareMs) || lastTareMs < 0)
+                {
+                    return TelemetryMapResult.Invalid("Field last_tare_ts is not an integer >= 0.");
+                }
+
+                if (lastTareMs > 0)
+                {
+                    try
+                    {
+                        lastTareAt = DateTimeOffset.FromUnixTimeMilliseconds(lastTareMs);
+                    }
+                    catch (ArgumentOutOfRangeException)
+                    {
+                        return TelemetryMapResult.Invalid("Field last_tare_ts is outside the supported range.");
+                    }
+                }
+            }
+
             var reading = new WeightReading(
                 deviceId,
                 timestamp,
                 weightGrams,
                 stableElement.GetBoolean(),
-                sequence);
+                sequence,
+                lastTareAt);
 
             return TelemetryMapResult.ForReading(new IncomingReading(reading, enqueuedAt));
         }
@@ -383,7 +406,8 @@ public static partial class TelemetryEventMapper
             && parts[3] == "tare"
             && parts[4] == "result")
         {
-            return SubjectKind.Skipped;
+            deviceId = parts[1];
+            return SubjectKind.TareResult;
         }
 
         // A telemetry-shaped topic that failed the exact match is a bad subject.
@@ -438,7 +462,80 @@ public static partial class TelemetryEventMapper
     {
         Telemetry,
         Status,
+        TareResult,
         Skipped,
         Malformed
+    }
+
+    private static TelemetryMapResult MapTareResultPayload(string payloadJson, string deviceId)
+    {
+        JsonDocument payloadDocument;
+        try
+        {
+            payloadDocument = JsonDocument.Parse(payloadJson);
+        }
+        catch (JsonException)
+        {
+            return TelemetryMapResult.Invalid("Tare result payload is not valid JSON.");
+        }
+
+        using (payloadDocument)
+        {
+            var payload = payloadDocument.RootElement;
+            if (payload.ValueKind != JsonValueKind.Object)
+            {
+                return TelemetryMapResult.Invalid("Tare result payload is not a JSON object.");
+            }
+
+            if (!payload.TryGetProperty("request_id", out var requestIdElement)
+                || requestIdElement.ValueKind != JsonValueKind.String)
+            {
+                return TelemetryMapResult.Invalid("Field request_id is missing or not a string.");
+            }
+
+            var requestId = requestIdElement.GetString();
+            if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 36)
+            {
+                return TelemetryMapResult.Invalid("Field request_id is empty or longer than 36 characters.");
+            }
+
+            if (!payload.TryGetProperty("ok", out var okElement)
+                || (okElement.ValueKind != JsonValueKind.True && okElement.ValueKind != JsonValueKind.False))
+            {
+                return TelemetryMapResult.Invalid("Field ok is missing or not a boolean.");
+            }
+
+            if (!TryReadInt64(payload, "ts", out var timestampMs))
+            {
+                return TelemetryMapResult.Invalid("Field ts is missing or not an integer.");
+            }
+
+            DateTimeOffset timestamp;
+            try
+            {
+                timestamp = DateTimeOffset.FromUnixTimeMilliseconds(timestampMs);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return TelemetryMapResult.Invalid("Field ts is outside the supported range.");
+            }
+
+            var ok = okElement.GetBoolean();
+            string? error = null;
+            if (!ok)
+            {
+                if (!payload.TryGetProperty("error", out var errorElement)
+                    || errorElement.ValueKind != JsonValueKind.String
+                    || string.IsNullOrWhiteSpace(errorElement.GetString()))
+                {
+                    return TelemetryMapResult.Invalid("Field error is required when ok is false.");
+                }
+
+                error = errorElement.GetString();
+            }
+
+            return TelemetryMapResult.ForTareResult(
+                new IncomingTareResult(deviceId, requestId, ok, timestamp, error));
+        }
     }
 }

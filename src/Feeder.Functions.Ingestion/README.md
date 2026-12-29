@@ -12,7 +12,7 @@ Ingestion Azure Function (.NET isolated worker on Flex Consumption).
 
 This is the only entry that **writes** interpreted telemetry to SQL.
 
-`ProcessDeviceStatus` and `HandleTareResult` are not handled in this function yet. Status and `cmd/tare/result` subjects are skipped.
+Status is stored through `RecordDeviceStatus`. `cmd/tare/result` is mapped to `HandleTareResult`. Invalid tare results are skipped and counted; they never fail the batch. Optional telemetry `last_tare_ts` is mapped onto `WeightReading`.
 
 ## Local settings
 

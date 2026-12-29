@@ -59,6 +59,26 @@ public sealed class ProcessTelemetryBatchTests
     }
 
     [Fact]
+    public async Task Tare_jump_with_last_tare_ts_does_not_store_a_meal()
+    {
+        var harness = new Harness();
+
+        await harness.ExecuteAsync(
+        [
+            Incoming(DeviceA, T0, 300.0m, sequence: 1),
+            new IncomingReading(
+                new WeightReading(DeviceA, T0.AddSeconds(10), 0.2m, true, 2, T0.AddSeconds(9)),
+                T0.AddSeconds(10)),
+            Incoming(DeviceA, T0.AddSeconds(10 + Thresholds.WindowSeconds), 0.2m, sequence: 3)
+        ]);
+
+        Assert.Empty(harness.StoredEvents);
+        var saved = Assert.Single(harness.SavedStates);
+        Assert.False(saved.State.Snapshot.MealOpen);
+        Assert.Equal(T0.AddSeconds(9), saved.State.Snapshot.LastTareAt);
+    }
+
+    [Fact]
     public async Task Readings_out_of_order_inside_the_batch_are_sorted_before_the_detector()
     {
         var harness = new Harness();

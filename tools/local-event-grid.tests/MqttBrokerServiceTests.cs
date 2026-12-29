@@ -65,11 +65,25 @@ public sealed class MqttBrokerServiceTests
     }
 
     [Fact]
-    public async Task Non_routed_own_topic_is_accepted_and_not_forwarded()
+    public async Task Device_cannot_publish_cmd_tare()
+    {
+        // Behavior change: devices may publish only telemetry, status, and cmd/tare/result.
+        await using var harness = await BrokerHarness.StartAsync();
+
+        var result = await harness.PublishAsync("feeder-01", "feeder/feeder-01/cmd/tare", """{"request_id":"1"}""");
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(MqttClientPublishReasonCode.NotAuthorized, result.ReasonCode);
+        Assert.Empty(harness.Forwarder.Snapshot());
+    }
+
+    [Fact]
+    public async Task Commands_client_may_publish_cmd_tare_and_it_is_not_forwarded()
     {
         await using var harness = await BrokerHarness.StartAsync();
 
-        Assert.True((await harness.PublishAsync("feeder-01", "feeder/feeder-01/cmd/tare", """{"request_id":"1"}""")).IsSuccess);
+        Assert.True((await harness.PublishAsync("feeder-commands", "feeder/feeder-01/cmd/tare", """{"request_id":"1"}""")).IsSuccess);
         await Task.Delay(300, TestContext.Current.CancellationToken);
 
         Assert.Empty(harness.Forwarder.Snapshot());

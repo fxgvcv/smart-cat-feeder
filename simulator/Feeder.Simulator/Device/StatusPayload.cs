@@ -21,7 +21,8 @@ public sealed record StatusPayload(
 
     public static StatusPayload OnlineStatus(
         long tsMs,
-        int uptimeSeconds) =>
+        int uptimeSeconds,
+        long lastTareTs = 0) =>
         new(
             Online: true,
             Ts: tsMs,
@@ -29,7 +30,7 @@ public sealed record StatusPayload(
             UptimeS: uptimeSeconds,
             Rssi: FakeRssi,
             CalFactor: DefaultCalFactor,
-            LastTareTs: 0,
+            LastTareTs: lastTareTs,
             TimeSynced: true);
 
     public static StatusPayload LastWill { get; } = new(Online: false);

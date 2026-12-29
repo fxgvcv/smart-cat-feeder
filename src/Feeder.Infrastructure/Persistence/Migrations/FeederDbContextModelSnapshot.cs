@@ -178,6 +178,39 @@ namespace Feeder.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Refills", (string)null);
                 });
+
+            modelBuilder.Entity("Feeder.Infrastructure.Persistence.TareRequestRow", b =>
+                {
+                    b.Property<string>("RequestId")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.HasKey("RequestId");
+
+                    b.HasIndex("DeviceId");
+
+                    b.ToTable("TareRequests", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }

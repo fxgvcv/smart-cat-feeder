@@ -52,7 +52,7 @@ channels:
         $ref: "#/components/messages/Status"
 
   feeder/{device_id}/cmd/tare:
-    description: Tare command. QoS 1, not retained. On demand.
+    description: Tare command. QoS 1, not retained. On demand. Empty-bowl confirmation is the user's approval of this destructive command.
     parameters:
       device_id:
         $ref: "#/components/parameters/device_id"
@@ -63,7 +63,7 @@ channels:
         $ref: "#/components/messages/CmdTare"
 
   feeder/{device_id}/cmd/tare/result:
-    description: Tare result. QoS 0, not retained. Cloud response timeout: 10 s (no automatic retry).
+    description: Tare result. QoS 0, not retained. Arrives through ingestion. Wait is configurable (default 15 s, no automatic retry). The Commands Function only publishes the command.
     parameters:
       device_id:
         $ref: "#/components/parameters/device_id"

@@ -8,6 +8,8 @@ Ports (interfaces) for Infrastructure to implement:
 - `IDeviceStatusRepository` — load and upsert the last status message per device
 - `IMealReadRepository` — list meals for one device with `StartedAt` in `[fromUtc, toUtc)`, ordered by `StartedAt`
 - `IUnitOfWork` — commit one device's writes together
-- Planned: `IDeviceRepository`, `ITareRequestRepository`, `ITareCommandPublisher`, `IClock`
+- `ITareRequestRepository` — load, add, and update tare requests
+- `ITareCommandPublisher` — publish `cmd/tare` for a device and request id
+- Planned: `IDeviceRepository`, `IClock`
 
 Concurrency (`RowVersion`) is an Infrastructure detail and is not modeled here.

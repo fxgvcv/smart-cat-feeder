@@ -29,6 +29,7 @@ Rules, as implemented:
 6. A refill happens when the current weight is at least 5 g above the lowest stable weight in the window. `AddedGrams` is that difference. If a meal is open, it closes first with `EndedAt` = refill timestamp, then the refill is emitted.
 7. After a meal closes or a refill happens, the window resets to just the current reading, so the same drop or increase is not detected twice.
 8. A reading for another device, or with a timestamp older than the last processed one, is rejected with `ArgumentException`. Ordering is the caller's job.
+9. When a reading's `LastTareAt` is newer than the last tare the detector has seen, the reading is a tare, not a meal or refill. If a meal is open, it closes first with the last stable weight before this reading (`EndedAt` is that last stable timestamp). The window then resets to this reading. The jump itself emits no meal and no refill. The snapshot keeps `LastTareAt`. Readings without `LastTareAt` behave as in rules 1–8.
 
 **Accepted loss:** two nibbles more than 5 minutes apart are not combined. The earlier weight is still the weight in effect at the window start, but each 3 g drop is below the 5 g meal threshold, so no meal is emitted. That food is an accepted loss in v1. The same is true of slow 3 g drift with gaps longer than 5 minutes.
 

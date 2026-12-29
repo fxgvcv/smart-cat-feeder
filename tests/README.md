@@ -8,7 +8,9 @@
 | `Feeder.Application.Tests` | Use cases with port fakes |
 | `Feeder.Infrastructure.IntegrationTests` | Real SQL Server in Testcontainers |
 | `Feeder.Architecture.Tests` | Fail the build if the Clean Architecture dependency rule is broken |
-| `Feeder.Functions.Ingestion.Tests` | CloudEvent mapping and telemetry batch ingestion |
+| `Feeder.Functions.Ingestion.Tests` | CloudEvent mapping, telemetry batch ingestion, and tare results |
+| `Feeder.Functions.Commands.Tests` | HTTP tare trigger and Commands composition |
+| `Feeder.Infrastructure.Tests` | MQTT tare publisher against a local broker |
 | `Feeder.Mcp.Tests` | MCP `get_device_status` and `get_meals` tool logic and Streamable HTTP protocol |
 | `LocalEventGrid.Tests` | Local Event Grid envelope and topic-space rules |
 

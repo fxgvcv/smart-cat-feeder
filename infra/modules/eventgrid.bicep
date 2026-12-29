@@ -87,6 +87,7 @@ resource deviceDownlinkSpace 'Microsoft.EventGrid/namespaces/topicSpaces@2024-06
 }
 
 // Commands Function publishes tare to any device; it must not use a device authentication name.
+// It does not subscribe: cmd/tare/result returns through Event Hubs ingestion.
 resource commandsPublishSpace 'Microsoft.EventGrid/namespaces/topicSpaces@2024-06-01-preview' = {
   parent: eventGridNamespace
   name: 'commands-publish'

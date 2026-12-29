@@ -4,8 +4,8 @@ Commands Azure Function (.NET isolated).
 
 ## Responsibility
 
-- Trigger: HTTP
-- Call Application `RequestTare`
-- The Function acts as an MQTT client (via Infrastructure) to publish `cmd/tare`
+- Trigger: HTTP `POST /api/devices/{deviceId}/tare` (`AuthorizationLevel.Function`)
+- Validate `feeder-NN`, call Application `RequestTare`, return 202 Accepted with `request_id`
+- The Function only publishes `cmd/tare` (MQTT client id `feeder-commands`). The result returns through ingestion.
 
-No `.csproj` yet.
+Local settings: copy [`local.settings.example.json`](local.settings.example.json) to `local.settings.json` (gitignored). No authentication in the local environment.

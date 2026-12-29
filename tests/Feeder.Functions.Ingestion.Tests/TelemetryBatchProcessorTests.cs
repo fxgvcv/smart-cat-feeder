@@ -65,6 +65,39 @@ public sealed class TelemetryBatchProcessorTests
     }
 
     [Fact]
+    public async Task Valid_tare_result_marks_the_pending_request_succeeded()
+    {
+        var harness = new Harness();
+        const string requestId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+        var pending = new TareRequest(requestId, "feeder-01", CloudEventFixtures.EnqueuedAt);
+        harness.TareRequests.GetAsync(requestId, Arg.Any<CancellationToken>()).Returns(pending);
+        var payload = """{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","ok":true,"ts":1765890005000}""";
+
+        await harness.Processor.ProcessAsync(
+            [Event(sequenceNumber: 20, CloudEventFixtures.TelemetryWithData(payload, "feeder/feeder-01/cmd/tare/result"))],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(TareRequestStatus.Succeeded, pending.Status);
+        harness.TareRequests.Received(1).Update(pending);
+        await harness.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Unknown_tare_result_is_ignored_without_failing_the_batch()
+    {
+        var harness = new Harness();
+        var payload = """{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","ok":true,"ts":1765890005000}""";
+
+        await harness.Processor.ProcessAsync(
+            [Event(sequenceNumber: 21, CloudEventFixtures.TelemetryWithData(payload, "feeder/feeder-01/cmd/tare/result"))],
+            TestContext.Current.CancellationToken);
+
+        harness.TareRequests.DidNotReceive().Update(Arg.Any<TareRequest>());
+        await harness.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        Assert.Empty(harness.StoredReadings);
+    }
+
+    [Fact]
     public async Task Use_case_exceptions_propagate_so_the_batch_can_retry()
     {
         var harness = new Harness();
@@ -95,6 +128,8 @@ public sealed class TelemetryBatchProcessorTests
                 .Returns((DetectorState?)null);
             DeviceStatuses.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns((DeviceStatus?)null);
+            TareRequests.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns((TareRequest?)null);
             Readings
                 .When(repository => repository.Add(
                     Arg.Any<WeightReading>(),
@@ -111,6 +146,7 @@ public sealed class TelemetryBatchProcessorTests
             Processor = new TelemetryBatchProcessor(
                 new ProcessTelemetryBatch(DetectorStates, Readings, FeedingEvents, UnitOfWork),
                 new RecordDeviceStatus(DeviceStatuses, UnitOfWork),
+                new HandleTareResult(TareRequests, UnitOfWork),
                 new EnabledLogger<TelemetryBatchProcessor>());
         }
 
@@ -121,6 +157,8 @@ public sealed class TelemetryBatchProcessorTests
         public IFeedingEventRepository FeedingEvents { get; } = Substitute.For<IFeedingEventRepository>();
 
         public IDeviceStatusRepository DeviceStatuses { get; } = Substitute.For<IDeviceStatusRepository>();
+
+        public ITareRequestRepository TareRequests { get; } = Substitute.For<ITareRequestRepository>();
 
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
 

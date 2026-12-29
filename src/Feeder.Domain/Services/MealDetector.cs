@@ -18,6 +18,7 @@ public sealed class MealDetector
     private readonly List<StableSample> _window = [];
 
     private DateTimeOffset? _lastProcessedAt;
+    private DateTimeOffset? _lastTareAt;
 
     private bool _mealOpen;
     private DateTimeOffset _mealStartedAt;
@@ -55,7 +56,8 @@ public sealed class MealDetector
             _mealStartGrams,
             _mealLowestGrams,
             _lastDropAt,
-            _lastProcessedAt);
+            _lastProcessedAt,
+            _lastTareAt);
     }
 
     /// <summary>
@@ -81,6 +83,7 @@ public sealed class MealDetector
         detector._mealLowestGrams = snapshot.MealLowestGrams;
         detector._lastDropAt = snapshot.LastDropAt;
         detector._lastProcessedAt = snapshot.LastProcessedAt;
+        detector._lastTareAt = snapshot.LastTareAt;
         return detector;
     }
 
@@ -106,7 +109,13 @@ public sealed class MealDetector
                 nameof(reading));
         }
 
+        var previousProcessedAt = _lastProcessedAt;
         _lastProcessedAt = reading.Timestamp;
+
+        if (IsNewerTare(reading.LastTareAt))
+        {
+            return ProcessTare(reading, previousProcessedAt);
+        }
 
         if (!reading.IsStable)
         {
@@ -116,6 +125,52 @@ public sealed class MealDetector
         AddToWindow(reading);
 
         return _mealOpen ? ProcessDuringMeal(reading) : ProcessIdle(reading);
+    }
+
+    private bool IsNewerTare(DateTimeOffset? lastTareAt) =>
+        lastTareAt is { } tareAt && (_lastTareAt is null || tareAt > _lastTareAt);
+
+    /// <summary>
+    /// A newer <c>last_tare_ts</c> is a scale discontinuity, not a meal or refill.
+    /// An open meal closes with pre-tare weights; the window resets to this reading.
+    /// </summary>
+    private IReadOnlyList<FeedingEvent> ProcessTare(
+        WeightReading reading,
+        DateTimeOffset? previousProcessedAt)
+    {
+        IReadOnlyList<FeedingEvent> events = [];
+        if (_mealOpen)
+        {
+            var endedAt = LastStableTimestampBefore(reading) ?? previousProcessedAt ?? reading.Timestamp;
+            events = [CloseMeal(endedAt)];
+        }
+
+        _lastTareAt = reading.LastTareAt;
+        if (reading.IsStable)
+        {
+            ResetWindowTo(reading);
+        }
+        else
+        {
+            _window.Clear();
+        }
+
+        return events;
+    }
+
+    private DateTimeOffset? LastStableTimestampBefore(WeightReading reading)
+    {
+        DateTimeOffset? latest = null;
+        foreach (var sample in _window)
+        {
+            if (sample.Timestamp < reading.Timestamp
+                && (latest is null || sample.Timestamp > latest))
+            {
+                latest = sample.Timestamp;
+            }
+        }
+
+        return latest;
     }
 
     private IReadOnlyList<FeedingEvent> ProcessIdle(WeightReading reading)
