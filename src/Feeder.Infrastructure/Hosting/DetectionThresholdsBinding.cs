@@ -1,10 +1,10 @@
 using Feeder.Domain.Services;
 
-namespace Feeder.Application.Ingestion;
+namespace Feeder.Infrastructure.Hosting;
 
 /// <summary>
 /// Helpers for binding and validating <see cref="DetectionThresholds"/> from configuration.
-/// Clock-skew tolerance (<see cref="ProcessTelemetryBatchOptions.ClockSkewToleranceSeconds"/>)
+/// Clock-skew tolerance (<see cref="Feeder.Application.Ingestion.ProcessTelemetryBatchOptions.ClockSkewToleranceSeconds"/>)
 /// is never scaled with demo speed.
 /// </summary>
 public static class DetectionThresholdsBinding

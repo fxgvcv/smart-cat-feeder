@@ -1,6 +1,6 @@
 using Feeder.Domain.Services;
 
-namespace Feeder.Application.Ingestion;
+namespace Feeder.Infrastructure.Hosting;
 
 /// <summary>
 /// Helpers for binding and validating <see cref="PresenceThresholds"/> from configuration.

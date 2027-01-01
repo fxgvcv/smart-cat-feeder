@@ -317,4 +317,75 @@ public sealed class TelemetryEventMapperTests
         Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
         Assert.Null(result.Reading);
     }
+
+    [Fact]
+    public void Telemetry_subject_with_feeder_01_is_valid()
+    {
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.TelemetryWithData(subject: "feeder/feeder-01/telemetry"),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Reading, result.Outcome);
+        Assert.NotNull(result.Reading);
+        Assert.Equal("feeder-01", result.Reading.Reading.DeviceId);
+    }
+
+    [Fact]
+    public void Telemetry_subject_with_invalid_device_id_is_skipped_and_counted_as_invalid()
+    {
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.TelemetryWithData(subject: "feeder/anything/telemetry"),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
+        Assert.Null(result.Reading);
+    }
+
+    [Fact]
+    public void Status_subject_with_feeder_01_is_valid()
+    {
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.StatusWithData(subject: "feeder/feeder-01/status"),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Status, result.Outcome);
+        Assert.NotNull(result.Status);
+        Assert.Equal("feeder-01", result.Status.DeviceId);
+    }
+
+    [Fact]
+    public void Status_subject_with_invalid_device_id_is_skipped_and_counted_as_invalid()
+    {
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.StatusWithData(subject: "feeder/anything/status"),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
+        Assert.Null(result.Status);
+    }
+
+    [Fact]
+    public void Tare_result_subject_with_feeder_01_is_valid()
+    {
+        var payload = """{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","ok":true,"ts":1765890005000}""";
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.TelemetryWithData(payload, "feeder/feeder-01/cmd/tare/result"),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.TareResult, result.Outcome);
+        Assert.NotNull(result.TareResult);
+        Assert.Equal("feeder-01", result.TareResult.DeviceId);
+    }
+
+    [Fact]
+    public void Tare_result_subject_with_invalid_device_id_is_skipped_and_counted_as_invalid()
+    {
+        var payload = """{"request_id":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","ok":true,"ts":1765890005000}""";
+        var result = TelemetryEventMapper.Map(
+            CloudEventFixtures.TelemetryWithData(payload, "feeder/anything/cmd/tare/result"),
+            CloudEventFixtures.EnqueuedAt);
+
+        Assert.Equal(TelemetryMapOutcome.Invalid, result.Outcome);
+        Assert.Null(result.TareResult);
+    }
 }

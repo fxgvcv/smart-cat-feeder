@@ -1,12 +1,11 @@
-using Feeder.Application.Ingestion;
 using Feeder.Domain.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace Feeder.Functions.Ingestion;
+namespace Feeder.Infrastructure.Hosting;
 
 /// <summary>
-/// Logs a startup warning when Presence thresholds differ from Domain defaults.
+/// Warns at host start when Presence thresholds differ from Domain defaults.
 /// </summary>
 public sealed class PresenceThresholdsWarningService : IHostedService
 {

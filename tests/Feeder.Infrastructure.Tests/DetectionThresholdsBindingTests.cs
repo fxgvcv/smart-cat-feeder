@@ -1,7 +1,7 @@
-using Feeder.Application.Ingestion;
 using Feeder.Domain.Services;
+using Feeder.Infrastructure.Hosting;
 
-namespace Feeder.Application.Tests;
+namespace Feeder.Infrastructure.Tests;
 
 public sealed class DetectionThresholdsBindingTests
 {

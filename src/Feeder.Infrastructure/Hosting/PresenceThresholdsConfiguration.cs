@@ -1,8 +1,7 @@
-using Feeder.Application.Ingestion;
 using Feeder.Domain.Services;
 using Microsoft.Extensions.Configuration;
 
-namespace Feeder.Mcp;
+namespace Feeder.Infrastructure.Hosting;
 
 /// <summary>
 /// Binds <see cref="PresenceThresholds"/> from the <c>Presence</c> configuration section

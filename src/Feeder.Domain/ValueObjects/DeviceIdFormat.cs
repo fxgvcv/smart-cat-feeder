@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Feeder.Functions.Commands;
+namespace Feeder.Domain.ValueObjects;
 
 /// <summary>
 /// Contract device identifiers: <c>feeder-NN</c> (two digits), for example <c>feeder-01</c>.

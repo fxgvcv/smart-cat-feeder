@@ -1,9 +1,8 @@
-using Feeder.Application.Ingestion;
 using Feeder.Domain.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace Feeder.Functions.Ingestion;
+namespace Feeder.Infrastructure.Hosting;
 
 /// <summary>
 /// Logs a startup warning when Detection thresholds differ from Domain defaults.

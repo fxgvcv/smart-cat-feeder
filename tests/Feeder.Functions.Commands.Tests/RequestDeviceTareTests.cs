@@ -52,11 +52,4 @@ public sealed class RequestDeviceTareTests
 
         Assert.IsType<BadRequestObjectResult>(result);
     }
-
-    [Fact]
-    public void DeviceIdFormat_accepts_feeder_NN()
-    {
-        Assert.True(DeviceIdFormat.IsValid("feeder-01"));
-        Assert.False(DeviceIdFormat.IsValid("feeder-1"));
-    }
 }
