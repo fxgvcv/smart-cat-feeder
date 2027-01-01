@@ -346,6 +346,16 @@ curl -sS -D - -X POST http://127.0.0.1:7072/api/devices/feeder-01/tare
 
 Expect **202 Accepted** and a JSON body with `request_id`. Then query `TareRequests` (status `Succeeded`), the next `Readings` row (near 0 g), and confirm `Meals` has no new row from the jump.
 
+## MCP `tare_scale`
+
+`tare_scale` is destructive. It checks presence, POSTs the Commands Function, and polls `GetTareRequest` for `Tare:WaitSeconds` (default 15). There is no authentication. Keep the compose stack, Ingestion Function, Commands Function (`func start --port 7072`), idle simulator, and MCP server running.
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://127.0.0.1:5080/mcp --method tools/call --tool-name tare_scale
+```
+
+Expect `outcome` `succeeded` and a positive `elapsed_seconds`. Then crash the simulator (`--crash-after-seconds 15`) and call again. Expect `outcome` `not_sent` because the device is offline.
+
 More MCP host notes: [`src/Feeder.Mcp/README.md`](../src/Feeder.Mcp/README.md). More simulator flags: [`simulator/README.md`](../simulator/README.md).
 
 ## What differs from the cloud

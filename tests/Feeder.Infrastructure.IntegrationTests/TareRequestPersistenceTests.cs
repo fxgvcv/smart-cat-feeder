@@ -94,4 +94,39 @@ public sealed class TareRequestPersistenceTests : IAsyncLifetime
         Assert.Equal("HX711_NOT_READY", row.ErrorCode);
         Assert.Equal(T0.AddSeconds(2), row.CompletedAt);
     }
+
+    [Fact]
+    public async Task Get_on_the_same_context_sees_Succeeded_after_another_context_completes()
+    {
+        const string requestId = "cccccccc-dddd-eeee-ffff-000000000000";
+        var request = new TareRequest(requestId, "feeder-01", T0);
+
+        await using (var seed = _sql.CreateContext())
+        {
+            new TareRequestRepository(seed).Add(request);
+            await new UnitOfWork(seed, new ReadingRepository(seed))
+                .SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var first = _sql.CreateContext();
+        var firstRepository = new TareRequestRepository(first);
+        var pending = await firstRepository.GetAsync(requestId, TestContext.Current.CancellationToken);
+        Assert.NotNull(pending);
+        Assert.Equal(TareRequestStatus.Pending, pending.Status);
+
+        await using (var second = _sql.CreateContext())
+        {
+            var secondRepository = new TareRequestRepository(second);
+            var loaded = await secondRepository.GetAsync(requestId, TestContext.Current.CancellationToken);
+            Assert.NotNull(loaded);
+            loaded.CompleteSucceeded(T0.AddSeconds(3));
+            secondRepository.Update(loaded);
+            await new UnitOfWork(second, new ReadingRepository(second))
+                .SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var again = await firstRepository.GetAsync(requestId, TestContext.Current.CancellationToken);
+        Assert.NotNull(again);
+        Assert.Equal(TareRequestStatus.Succeeded, again.Status);
+    }
 }

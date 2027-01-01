@@ -6,9 +6,9 @@ MCP server in C#, packaged with Docker and hosted on Azure Container Apps.
 
 - Expose tools for Claude (usage) and Cursor (development/stats)
 - **Read only** from SQL via Application queries
-- Tare the scale via HTTP to the Commands Function; poll `GetTareResult` for up to 10 s (not in this slice)
+- Tare the scale via HTTP to the Commands Function; poll `GetTareRequest` for `Tare:WaitSeconds` (default 15 s)
 
-This slice hosts Streamable HTTP (`ModelContextProtocol.AspNetCore`) and the read-only tools `get_device_status` and `get_meals`. There is no authentication. In Development the process listens on `http://127.0.0.1:5080` only. `appsettings.Development.json` sets `AllowedHosts` to `localhost;127.0.0.1` so a foreign `Host` header is rejected (DNS rebinding). The production host list is decided with authentication in Slice 6.
+This slice hosts Streamable HTTP (`ModelContextProtocol.AspNetCore`) and the tools `get_device_status`, `get_meals`, and `tare_scale`. There is no authentication. In Development the process listens on `http://127.0.0.1:5080` only. `appsettings.Development.json` sets `AllowedHosts` to `localhost;127.0.0.1` so a foreign `Host` header is rejected (DNS rebinding). The production host list is decided with authentication in Slice 6.
 
 `Feeder:TimeZone` is a single IANA id (default `America/Sao_Paulo`). It is resolved at startup with `TimeZoneInfo.FindSystemTimeZoneById`. An invalid id fails startup with a clear message. Local meal days use that zone; bounds are converted to UTC with `TimeZoneInfo`, never a fixed offset.
 
@@ -44,6 +44,9 @@ Optional settings:
 | `Mcp:DefaultDeviceId` | `feeder-01` | Device used when a tool omits `device_id` |
 | `Feeder:TimeZone` | `America/Sao_Paulo` | IANA time zone for local meal days |
 | `Presence:OfflineAfterSeconds` | `600` | Same presence rule as Domain; a non-default value logs a startup warning |
+| `Commands:BaseUrl` | `http://127.0.0.1:7072` | Commands Function base URL |
+| `Commands:FunctionKey` | empty | Sent as `x-functions-key` when set. Never commit a key. |
+| `Tare:WaitSeconds` | `15` | How long `tare_scale` polls `GetTareRequest` |
 
 ## MCP Inspector
 
@@ -53,6 +56,7 @@ With the server running:
 npx @modelcontextprotocol/inspector --cli http://127.0.0.1:5080/mcp --method tools/list
 npx @modelcontextprotocol/inspector --cli http://127.0.0.1:5080/mcp --method tools/call --tool-name get_device_status
 npx @modelcontextprotocol/inspector --cli http://127.0.0.1:5080/mcp --method tools/call --tool-name get_meals
+npx @modelcontextprotocol/inspector --cli http://127.0.0.1:5080/mcp --method tools/call --tool-name tare_scale
 ```
 
 The Inspector UI (`npx @modelcontextprotocol/inspector`) can also connect to Streamable HTTP at `http://127.0.0.1:5080/mcp`.
@@ -86,3 +90,13 @@ Read-only. Calls Application `GetMeals`. Optional `device_id` (`feeder-NN`) defa
 A local day is 00:00–24:00 in the configured zone. A meal belongs to the local day in which it started. Days with no meals appear with zero count and zero grams.
 
 Structured fields: `device_id`, `time_zone`, `today_local`, `from_date`, `to_date`, `total_grams`, `meal_count`, `days` (`date`, `meal_count`, `total_grams`), `meals` (`started_at_local`, `ended_at_local`, `started_at_utc`, `consumed_grams`).
+
+## `tare_scale`
+
+Destructive (`destructiveHint` true, `readOnlyHint` false, `idempotentHint` false). Use only when the user explicitly asks to tare or zero the scale and the bowl is empty. Calls Application `TareScale`:
+
+1. `GetDevicePresence`. Offline or unknown devices are not sent a command (`outcome` `not_sent`) because clean MQTT sessions would drop it.
+2. `POST {Commands:BaseUrl}/api/devices/{id}/tare`. Local default `http://127.0.0.1:7072`. Optional `Commands:FunctionKey` is sent as `x-functions-key`.
+3. Poll `GetTareRequest` every 500 ms until Succeeded or Failed, or until `Tare:WaitSeconds` (default 15). Polling uses `TimeProvider` and `Task.Delay(delay, TimeProvider)` so tests advance `FakeTimeProvider` instead of waiting on the wall clock.
+
+Structured fields: `device_id`, `request_id`, `outcome` (`succeeded` / `failed` / `no_response` / `not_sent`), `error_code`, `elapsed_seconds`, `reason` (for `not_sent`). On `no_response` the result may still arrive later and be recorded.

@@ -4,7 +4,7 @@ using Feeder.Domain.Entities;
 namespace Feeder.Application.Queries;
 
 /// <summary>
-/// Loads one tare request by id. Used by the MCP tare tool in a later slice.
+/// Loads one tare request by id. The MCP tare tool polls this until the result is stored.
 /// </summary>
 public sealed class GetTareRequest
 {

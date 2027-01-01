@@ -155,4 +155,77 @@ public sealed class McpCompositionTests
 
         Assert.Contains("feeder-NN", error.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Missing_tare_and_commands_settings_use_local_defaults()
+    {
+        var configuration = new ConfigurationBuilder().Build();
+
+        var tare = McpComposition.BindTareOptions(configuration);
+        var commands = McpComposition.BindCommandsOptions(configuration);
+
+        Assert.Equal(15, tare.WaitSeconds);
+        Assert.Equal("http://127.0.0.1:7072", commands.BaseUrl);
+        Assert.Null(commands.FunctionKey);
+        Assert.Equal("http://127.0.0.1:7072/", McpComposition.NormalizeBaseUrl(commands.BaseUrl).ToString());
+    }
+
+    [Fact]
+    public void Invalid_Tare_WaitSeconds_fails_startup()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Tare:WaitSeconds"] = "0"
+            })
+            .Build();
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => McpComposition.BindTareOptions(configuration));
+
+        Assert.Contains("Tare:WaitSeconds", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Invalid_Commands_BaseUrl_fails_startup()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Commands:BaseUrl"] = "not-a-url"
+            })
+            .Build();
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => McpComposition.BindCommandsOptions(configuration));
+
+        Assert.Contains("Commands:BaseUrl", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AddMcpServices_registers_tare_scale_dependencies()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:FeederSql"] =
+                    "Server=tcp:localhost,1433;Initial Catalog=feeder;Authentication=Active Directory Managed Identity;",
+                ["Tare:WaitSeconds"] = "20",
+                ["Commands:BaseUrl"] = "http://127.0.0.1:7072"
+            })
+            .Build();
+        var services = new ServiceCollection();
+
+        services.AddMcpServices(configuration);
+
+        var tare = Assert.IsType<Feeder.Application.Commands.TareScaleOptions>(
+            Assert.Single(services, descriptor => descriptor.ServiceType == typeof(Feeder.Application.Commands.TareScaleOptions))
+                .ImplementationInstance);
+        Assert.Equal(20, tare.WaitSeconds);
+        Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(Feeder.Application.Queries.GetTareRequest));
+        Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(Feeder.Application.Commands.TareScale));
+        Assert.Contains(
+            services,
+            descriptor => descriptor.ServiceType == typeof(Feeder.Application.Abstractions.ICommandsTareClient));
+    }
 }

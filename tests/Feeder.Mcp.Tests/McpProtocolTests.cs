@@ -77,6 +77,32 @@ public sealed class McpProtocolTests : IClassFixture<McpProtocolTests.FeederMcpF
     }
 
     [Fact]
+    public async Task Tools_list_exposes_tare_scale_as_destructive()
+    {
+        await using var session = await ConnectAsync();
+        var tools = await session.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        var tool = Assert.Single(tools, item => item.Name == "tare_scale");
+        Assert.Equal(TareScaleTools.ToolDescription, tool.Description);
+        Assert.True(tool.ProtocolTool.Annotations?.DestructiveHint);
+        Assert.NotEqual(true, tool.ProtocolTool.Annotations?.ReadOnlyHint);
+        Assert.NotEqual(true, tool.ProtocolTool.Annotations?.IdempotentHint);
+        Assert.Contains("bowl is empty", tool.Description, StringComparison.Ordinal);
+        Assert.Contains("Never use this tool to reset meal counts", tool.Description, StringComparison.Ordinal);
+
+        var schema = tool.ProtocolTool.InputSchema;
+        Assert.Equal("object", schema.GetProperty("type").GetString());
+        Assert.True(schema.GetProperty("properties").TryGetProperty("device_id", out var deviceId));
+        AssertDeviceIdSchemaType(deviceId.GetProperty("type"));
+        if (schema.TryGetProperty("required", out var required))
+        {
+            Assert.DoesNotContain(
+                required.EnumerateArray().Select(item => item.GetString()),
+                name => name == "device_id");
+        }
+    }
+
+    [Fact]
     public async Task Tools_call_returns_structured_meals_for_today()
     {
         await using var session = await ConnectAsync();
