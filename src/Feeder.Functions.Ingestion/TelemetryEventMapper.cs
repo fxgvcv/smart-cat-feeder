@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Feeder.Application.Ingestion;
 using Feeder.Domain.Entities;
+using Feeder.Domain.ValueObjects;
 
 namespace Feeder.Functions.Ingestion;
 
@@ -383,29 +384,41 @@ public static partial class TelemetryEventMapper
         var parts = subject.Split('/');
         if (parts.Length == 3
             && parts[0] == "feeder"
-            && parts[1].Length > 0
             && parts[2] == "telemetry")
         {
+            if (!DeviceIdFormat.IsValid(parts[1]))
+            {
+                return SubjectKind.Malformed;
+            }
+
             deviceId = parts[1];
             return SubjectKind.Telemetry;
         }
 
         if (parts.Length == 3
             && parts[0] == "feeder"
-            && parts[1].Length > 0
             && parts[2] == "status")
         {
+            if (!DeviceIdFormat.IsValid(parts[1]))
+            {
+                return SubjectKind.Malformed;
+            }
+
             deviceId = parts[1];
             return SubjectKind.Status;
         }
 
         if (parts.Length == 5
             && parts[0] == "feeder"
-            && parts[1].Length > 0
             && parts[2] == "cmd"
             && parts[3] == "tare"
             && parts[4] == "result")
         {
+            if (!DeviceIdFormat.IsValid(parts[1]))
+            {
+                return SubjectKind.Malformed;
+            }
+
             deviceId = parts[1];
             return SubjectKind.TareResult;
         }

@@ -31,11 +31,6 @@ public static class McpComposition
 
         var presenceThresholds = PresenceThresholdsConfiguration.Bind(configuration);
         services.AddSingleton(presenceThresholds);
-        services.AddSingleton(new PresenceThresholdsWarningOptions
-        {
-            MessagePrefix = "MCP Presence thresholds: ",
-            ThrowIfStopCancelled = true
-        });
         services.AddSingleton(TimeProvider.System);
         services.AddHostedService<PresenceThresholdsWarningService>();
 
