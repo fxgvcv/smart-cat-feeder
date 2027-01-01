@@ -6,6 +6,8 @@ using Feeder.Domain.Services;
 using Feeder.Infrastructure;
 using Feeder.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Feeder.Infrastructure.IntegrationTests;
@@ -77,6 +79,42 @@ public sealed class SqlPersistenceTests : IAsyncLifetime
         Assert.Equal(T0, row.Timestamp);
         Assert.Equal(100.0m, row.WeightGrams);
         Assert.Equal(1, row.Sequence);
+    }
+
+    [Fact]
+    public async Task SaveChanges_retries_after_the_first_save_throws_and_stores_both_readings()
+    {
+        var first = new WeightReading(DeviceId, T0, 100.0m, true, 1);
+        var second = new WeightReading(DeviceId, T0.AddSeconds(1), 101.0m, true, 2);
+        var interceptor = new ThrowOnFirstSaveInterceptor();
+        var options = new DbContextOptionsBuilder<FeederDbContext>()
+            .UseSqlServer(
+                _sql.ConnectionString,
+                sql => sql.ExecutionStrategy(dependencies => new RetryAnyExceptionStrategy(dependencies)))
+            .AddInterceptors(interceptor)
+            .Options;
+
+        await using (var db = new FeederDbContext(options))
+        {
+            var readings = new ReadingRepository(db);
+            var unitOfWork = new UnitOfWork(db, readings);
+            readings.Add(first, T0, isClockSuspect: false);
+            readings.Add(second, T0.AddSeconds(1), isClockSuspect: false);
+            await unitOfWork.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var verify = _sql.CreateContext();
+        var rows = await verify.Readings
+            .OrderBy(row => row.Sequence)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(1, rows[0].Sequence);
+        Assert.Equal(100.0m, rows[0].WeightGrams);
+        Assert.Equal(T0, rows[0].Timestamp);
+        Assert.Equal(2, rows[1].Sequence);
+        Assert.Equal(101.0m, rows[1].WeightGrams);
+        Assert.Equal(T0.AddSeconds(1), rows[1].Timestamp);
+        Assert.Equal(2, interceptor.SaveAttempts);
     }
 
     [Fact]
@@ -284,6 +322,51 @@ public sealed class SqlPersistenceTests : IAsyncLifetime
             Assert.Equal(expected.Window[i].Timestamp, actual.Window[i].Timestamp);
             Assert.Equal(expected.Window[i].Timestamp.Offset, actual.Window[i].Timestamp.Offset);
             Assert.Equal(expected.Window[i].WeightGrams, actual.Window[i].WeightGrams);
+        }
+    }
+
+    /// <summary>
+    /// Test-only strategy: retry any exception, two attempts (one retry).
+    /// </summary>
+    private sealed class RetryAnyExceptionStrategy : ExecutionStrategy
+    {
+        public RetryAnyExceptionStrategy(ExecutionStrategyDependencies dependencies)
+            : base(dependencies, maxRetryCount: 1, maxRetryDelay: TimeSpan.Zero)
+        {
+        }
+
+        protected override bool ShouldRetryOn(Exception exception) => true;
+    }
+
+    private sealed class ThrowOnFirstSaveInterceptor : SaveChangesInterceptor
+    {
+        private int _saveAttempts;
+
+        public int SaveAttempts => _saveAttempts;
+
+        public override InterceptionResult<int> SavingChanges(
+            DbContextEventData eventData,
+            InterceptionResult<int> result)
+        {
+            ThrowOnFirstSave();
+            return result;
+        }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            ThrowOnFirstSave();
+            return ValueTask.FromResult(result);
+        }
+
+        private void ThrowOnFirstSave()
+        {
+            if (Interlocked.Increment(ref _saveAttempts) == 1)
+            {
+                throw new InvalidOperationException("Simulated failure on the first save.");
+            }
         }
     }
 }
