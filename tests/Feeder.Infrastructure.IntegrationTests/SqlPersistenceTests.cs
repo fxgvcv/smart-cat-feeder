@@ -56,6 +56,30 @@ public sealed class SqlPersistenceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SaveChanges_through_UnitOfWork_succeeds_when_retry_on_failure_is_enabled()
+    {
+        var reading = new WeightReading(DeviceId, T0, 100.0m, true, 1);
+        var options = new DbContextOptionsBuilder<FeederDbContext>()
+            .UseSqlServer(_sql.ConnectionString, sql => sql.EnableRetryOnFailure())
+            .Options;
+
+        await using (var db = new FeederDbContext(options))
+        {
+            var readings = new ReadingRepository(db);
+            var unitOfWork = new UnitOfWork(db, readings);
+            readings.Add(reading, T0, isClockSuspect: false);
+            await unitOfWork.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var verify = _sql.CreateContext();
+        var row = Assert.Single(await verify.Readings.ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(DeviceId, row.DeviceId);
+        Assert.Equal(T0, row.Timestamp);
+        Assert.Equal(100.0m, row.WeightGrams);
+        Assert.Equal(1, row.Sequence);
+    }
+
+    [Fact]
     public async Task Same_reading_added_in_two_saves_stores_one_row()
     {
         var reading = new WeightReading(DeviceId, T0, 100.0m, true, 1);

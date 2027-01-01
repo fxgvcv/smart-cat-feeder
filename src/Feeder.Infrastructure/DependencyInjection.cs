@@ -21,7 +21,8 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
-        services.AddDbContext<FeederDbContext>(options => options.UseSqlServer(connectionString));
+        services.AddDbContext<FeederDbContext>(options =>
+            options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
         services.AddScoped<ReadingRepository>();
         services.AddScoped<IReadingRepository>(provider => provider.GetRequiredService<ReadingRepository>());
         services.AddScoped<IFeedingEventRepository, FeedingEventRepository>();

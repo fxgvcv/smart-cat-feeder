@@ -22,13 +22,23 @@ public sealed class UnitOfWork : IUnitOfWork
     /// <inheritdoc />
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
     {
-        await using var transaction = await _db.Database
-            .BeginTransactionAsync(cancellationToken)
-            .ConfigureAwait(false);
+        // EnableRetryOnFailure rejects user-initiated transactions unless the
+        // whole unit (existing-key lookup, SaveChanges, and commit) runs
+        // inside the execution strategy.
+        var strategy = _db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(
+            async ct =>
+            {
+                await using var transaction = await _db.Database
+                    .BeginTransactionAsync(ct)
+                    .ConfigureAwait(false);
 
-        await _readings.FlushPendingAsync(cancellationToken).ConfigureAwait(false);
-        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                await _readings.FlushPendingAsync(ct).ConfigureAwait(false);
+                await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+                await transaction.CommitAsync(ct).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
+
         _readings.ClearPending();
     }
 }
