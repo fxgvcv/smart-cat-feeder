@@ -36,5 +36,6 @@ Solo portfolio project: a smart scale (HX711 + ESP32) publishes weight via MQTT 
    stop and report it under "What to review" as a possible bug, with the actual vs expected values.
    Changing a test is only allowed when the task explicitly changes the behavior it checks, and the PR
    must say so. Deleting an assertion counts as changing the test.
+7. **Static analysis is input, not orders.** Do not restructure or rewrite working code only to silence a SonarQube, Snyk or analyzer finding (duplication, complexity, style). Fix a finding when it is a real bug, security issue or clear maintainability gain; otherwise leave the code and report the finding under "What to review" with a recommendation (fix, accept in the tool, or ignore), so the author decides.
 
 See `.cursor/rules/` for area-specific rules (firmware, .NET, infra, contracts).

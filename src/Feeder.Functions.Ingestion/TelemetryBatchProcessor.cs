@@ -72,8 +72,9 @@ public sealed class TelemetryBatchProcessor
                     if (_logger.IsEnabled(LogLevel.Warning))
                     {
                         _logger.LogWarning(
-                            "Skipped invalid Event Hubs event with sequence number {SequenceNumber}.",
-                            eventData.SequenceNumber);
+                            "Skipped invalid Event Hubs event with sequence number {SequenceNumber}: {Reason}.",
+                            eventData.SequenceNumber,
+                            mapped.Reason);
                     }
 
                     break;

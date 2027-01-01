@@ -39,7 +39,7 @@ param instanceMemoryMB int = 2048
 param functionAppRuntime string = 'dotnet-isolated'
 
 @description('Functions runtime version for Flex Consumption.')
-param functionAppRuntimeVersion string = '8.0'
+param functionAppRuntimeVersion string = '10.0'
 
 // Official Functions identity docs (manage-connections):
 // - Storage Blob Data Owner: minimum for AzureWebJobsStorage; also required so
