@@ -1,0 +1,8 @@
+---
+description: Static analysis is input, not orders
+alwaysApply: true
+---
+
+# Static analysis
+
+**Static analysis is input, not orders.** Do not restructure or rewrite working code only to silence a SonarQube, Snyk or analyzer finding (duplication, complexity, style). Fix a finding when it is a real bug, security issue or clear maintainability gain; otherwise leave the code and report the finding under "What to review" with a recommendation (fix, accept in the tool, or ignore), so the author decides.

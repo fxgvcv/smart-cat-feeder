@@ -1,5 +1,4 @@
 using Feeder.Application.Ingestion;
-using Feeder.Application.Queries;
 using Feeder.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Feeder.Functions.Ingestion;
 
 /// <summary>
-/// Registers the ingestion use cases, presence query, and SQL adapters.
+/// Registers the ingestion use cases, threshold configuration, and SQL adapters.
 /// </summary>
 public static class IngestionComposition
 {
@@ -34,24 +33,10 @@ public static class IngestionComposition
         services.AddSingleton(TimeProvider.System);
         services.AddHostedService<PresenceThresholdsWarningService>();
 
-        // Also write to stderr so `func start` shows the warning even when category filters hide ILogger.
-        var detectionWarning = DetectionThresholdsBinding.NonDefaultWarning(detectionThresholds);
-        if (detectionWarning is not null)
-        {
-            Console.Error.WriteLine($"warn: {detectionWarning}");
-        }
-
-        var presenceWarning = PresenceThresholdsBinding.NonDefaultWarning(presenceThresholds);
-        if (presenceWarning is not null)
-        {
-            Console.Error.WriteLine($"warn: {presenceWarning}");
-        }
-
-        // Application has no DI helper; the entry registers use cases and queries.
+        // Application has no DI helper; the entry registers use cases.
         services.AddScoped<ProcessTelemetryBatch>();
         services.AddScoped<RecordDeviceStatus>();
         services.AddScoped<HandleTareResult>();
-        services.AddScoped<GetDevicePresence>();
         services.AddScoped<TelemetryBatchProcessor>();
         services.AddFeederInfrastructure(connectionString);
         return services;

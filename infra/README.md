@@ -45,7 +45,7 @@ There is no `roles.bicep`. Role assignments live next to the resource that owns 
 | Event Grid MQTT | `Microsoft.EventGrid/namespaces` Standard | Topic spaces enabled |
 | Event Hubs | Basic (dev) / Standard (prod) | `disableLocalAuth: true` (MI only) |
 | SQL | `GP_S_Gen5_1` serverless | `useFreeLimit: true`, auto-pause 60 min |
-| Functions | Flex Consumption `FC1`, .NET 8 isolated | System-assigned MI; identity-based host storage |
+| Functions | Flex Consumption `FC1`, .NET 10 isolated | System-assigned MI; identity-based host storage |
 | MCP image | `mcr.microsoft.com/dotnet/samples:aspnetapp` | Replace when Feeder.Mcp is published |
 | Container Apps logs | Azure Monitor destination | Diagnostic settings on the environment send `ContainerAppConsoleLogs` and `ContainerAppSystemLogs` to Log Analytics. Records land in those standard Azure Monitor tables (no `_CL` suffix). No Log Analytics shared key is passed through module outputs or Container Apps parameters. |
 
