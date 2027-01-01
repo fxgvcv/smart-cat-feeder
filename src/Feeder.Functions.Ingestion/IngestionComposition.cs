@@ -1,5 +1,6 @@
 using Feeder.Application.Ingestion;
 using Feeder.Infrastructure;
+using Feeder.Infrastructure.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 

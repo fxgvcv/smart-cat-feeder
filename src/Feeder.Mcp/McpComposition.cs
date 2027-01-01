@@ -1,8 +1,10 @@
 using Feeder.Application.Abstractions;
 using Feeder.Application.Commands;
 using Feeder.Application.Queries;
+using Feeder.Domain.ValueObjects;
 using Feeder.Infrastructure;
 using Feeder.Infrastructure.Commands;
+using Feeder.Infrastructure.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,6 +31,11 @@ public static class McpComposition
 
         var presenceThresholds = PresenceThresholdsConfiguration.Bind(configuration);
         services.AddSingleton(presenceThresholds);
+        services.AddSingleton(new PresenceThresholdsWarningOptions
+        {
+            MessagePrefix = "MCP Presence thresholds: ",
+            ThrowIfStopCancelled = true
+        });
         services.AddSingleton(TimeProvider.System);
         services.AddHostedService<PresenceThresholdsWarningService>();
 

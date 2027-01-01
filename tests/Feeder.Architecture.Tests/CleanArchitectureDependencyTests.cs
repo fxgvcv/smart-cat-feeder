@@ -71,6 +71,12 @@ public sealed class CleanArchitectureDependencyTests
             .Or().ResideInNamespaceOrBelow("Microsoft.EntityFrameworkCore")
             .As("Azure or Entity Framework types");
 
+    private static readonly IObjectProvider<IType> ConfigurationOrHostingNamespaces =
+        Types(true).That()
+            .ResideInNamespaceOrBelow("Microsoft.Extensions.Configuration")
+            .Or().ResideInNamespaceOrBelow("Microsoft.Extensions.Hosting")
+            .As("Microsoft.Extensions.Configuration or Microsoft.Extensions.Hosting types");
+
     [Fact]
     public void DomainDoesNotDependOnOtherSolutionAssemblies()
     {
@@ -131,6 +137,15 @@ public sealed class CleanArchitectureDependencyTests
         Types().That().Are(DomainLayer).Or().Are(ApplicationLayer).Should()
             .NotDependOnAny(TechnologyNamespaces)
             .Because("Feeder.Domain and Feeder.Application must not use types from Azure.*, Microsoft.Azure.*, or Microsoft.EntityFrameworkCore.*, because technology stays in Infrastructure.")
+            .Check(Architecture);
+    }
+
+    [Fact]
+    public void DomainAndApplicationDoNotDependOnConfigurationOrHosting()
+    {
+        Types().That().Are(DomainLayer).Or().Are(ApplicationLayer).Should()
+            .NotDependOnAny(ConfigurationOrHostingNamespaces)
+            .Because("Feeder.Domain and Feeder.Application must not depend on Microsoft.Extensions.Configuration* or Microsoft.Extensions.Hosting*, because configuration binding and host startup stay in Infrastructure.")
             .Check(Architecture);
     }
 

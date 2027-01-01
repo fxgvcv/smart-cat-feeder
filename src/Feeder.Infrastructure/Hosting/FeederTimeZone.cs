@@ -1,4 +1,4 @@
-namespace Feeder.Mcp;
+namespace Feeder.Infrastructure.Hosting;
 
 /// <summary>
 /// Resolves the single configured IANA time zone used for local meal days.

@@ -14,7 +14,8 @@ globs: src/**,tests/**
 | `Feeder.Infrastructure` | Application, Domain |
 | Functions / MCP | Application; Infrastructure **only** for DI registration |
 
-- Business rules in Domain; use cases and ports in Application; SQL/MQTT/clock in Infrastructure.
+- Business rules in Domain; use cases and ports in Application; SQL/MQTT/clock and shared hosting helpers in Infrastructure.
+- Shared configuration or startup code lives in `Feeder.Infrastructure/Hosting`. Shared business rules live in `Feeder.Domain`. Do not copy a class between entry projects.
 - Entries (Functions, MCP) only call use cases — no direct SQL/MQTT access.
 - Only ingestion writes interpreted telemetry; MCP reads via Queries and tares via HTTP to the Commands Function.
 - Offline: Last Will or 2 missed status heartbeats (10 min with 5 min heartbeat) — see `src/Feeder.Domain/README.md`.

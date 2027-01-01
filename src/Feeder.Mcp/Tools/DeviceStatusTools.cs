@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Feeder.Application.Queries;
 using Feeder.Domain.Services;
+using Feeder.Domain.ValueObjects;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;

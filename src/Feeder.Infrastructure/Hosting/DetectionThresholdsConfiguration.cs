@@ -1,8 +1,7 @@
-using Feeder.Application.Ingestion;
 using Feeder.Domain.Services;
 using Microsoft.Extensions.Configuration;
 
-namespace Feeder.Functions.Ingestion;
+namespace Feeder.Infrastructure.Hosting;
 
 /// <summary>
 /// Binds <see cref="DetectionThresholds"/> from the <c>Detection</c> configuration section

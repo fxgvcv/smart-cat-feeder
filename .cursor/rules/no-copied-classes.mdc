@@ -1,0 +1,8 @@
+---
+description: No copied classes between entry projects
+alwaysApply: true
+---
+
+# No copied classes between entry projects
+
+Code needed by more than one entry (Functions, MCP, simulator tools) goes to `Feeder.Infrastructure/Hosting` when it is about configuration or startup, or to `Feeder.Domain` when it is a business rule. Never copy a class into another project, and never rewrite a copy slightly to avoid duplication detection.

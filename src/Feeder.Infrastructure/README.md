@@ -10,6 +10,7 @@ Adapters that implement `Feeder.Application` ports. May depend on Application an
 | `Messaging/` | Event Grid MQTT client (publishes `cmd/tare`) |
 | `Commands/` | HTTP client for the Commands Function tare endpoint |
 | `Time/` | `SystemClock` (`IClock`) |
+| `Hosting/` | Shared configuration binding, startup warnings, and time zone for entry projects |
 
 Prefer managed identity for Azure connections. Persistence uses EF Core. MQTT uses MQTTnet.
 
