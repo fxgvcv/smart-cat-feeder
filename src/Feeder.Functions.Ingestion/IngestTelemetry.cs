@@ -17,6 +17,7 @@ public sealed class IngestTelemetry
     }
 
     [Function(nameof(IngestTelemetry))]
+    [ExponentialBackoffRetry(-1, "00:00:04", "00:15:00")]
     public Task Run(
         [EventHubTrigger(
             "feeder-telemetry",

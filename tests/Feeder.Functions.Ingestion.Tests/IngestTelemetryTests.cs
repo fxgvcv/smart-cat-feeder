@@ -1,8 +1,10 @@
+using System.Reflection;
 using Azure.Messaging.EventHubs;
 using Feeder.Application.Abstractions;
 using Feeder.Application.Ingestion;
 using Feeder.Domain.Entities;
 using Feeder.Domain.Services;
+using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
@@ -29,6 +31,19 @@ public sealed class IngestTelemetryTests
     public void Constructor_rejects_a_null_processor()
     {
         Assert.Throws<ArgumentNullException>(() => new IngestTelemetry(null!));
+    }
+
+    [Fact]
+    public void Run_has_infinite_exponential_backoff_retry()
+    {
+        var method = typeof(IngestTelemetry).GetMethod(nameof(IngestTelemetry.Run));
+        Assert.NotNull(method);
+
+        var retry = method.GetCustomAttribute<ExponentialBackoffRetryAttribute>();
+        Assert.NotNull(retry);
+        Assert.Equal(-1, retry.MaxRetryCount);
+        Assert.Equal("00:00:04", retry.MinimumInterval);
+        Assert.Equal("00:15:00", retry.MaximumInterval);
     }
 
     [Fact]

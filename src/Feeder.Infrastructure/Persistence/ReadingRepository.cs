@@ -26,8 +26,9 @@ public sealed class ReadingRepository : IReadingRepository
     }
 
     /// <summary>
-    /// Deduplicates the buffer, skips keys that already exist, and tracks the rest for insert.
-    /// Must run inside the unit-of-work transaction.
+    /// Deduplicates the buffer, skips keys that already exist in the database or
+    /// are already tracked from a previous execution-strategy attempt, and tracks
+    /// the rest for insert. Must run inside the unit-of-work transaction.
     /// </summary>
     internal async Task FlushPendingAsync(CancellationToken cancellationToken)
     {
@@ -56,10 +57,15 @@ public sealed class ReadingRepository : IReadingRepository
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
             var existingSet = existing.ToHashSet();
+            var trackedSet = _db.Readings.Local
+                .Where(row => row.DeviceId == deviceId)
+                .Select(row => row.Timestamp)
+                .ToHashSet();
 
             foreach (var pending in deviceGroup)
             {
-                if (existingSet.Contains(pending.Reading.Timestamp))
+                if (existingSet.Contains(pending.Reading.Timestamp)
+                    || trackedSet.Contains(pending.Reading.Timestamp))
                 {
                     continue;
                 }
